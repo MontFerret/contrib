@@ -172,7 +172,7 @@ Support packages live under `pkg/` and are independently versioned.
     - keep local commands aligned with CI;
     - account for Chromium, Lab, Postgres, Redis, or other declared service prerequisites.
 - Change documentation:
-    - put repository-wide guidance in the root README or this file as appropriate;
+    - keep the root README focused on module discovery and installation, with contributor workflows under `docs/`;
     - put module-specific public documentation in the module README;
     - keep examples aligned with actual exported and FQL-visible behavior.
 - Change Ferret integration behavior:
@@ -1199,7 +1199,9 @@ When proposing or implementing non-trivial changes:
 
 ## Secondary references
 
-- Root `README.md` for the module inventory, development entrypoints, manifests, and release overview.
+- Root [README.md](README.md) for the module inventory and installation.
+- [Development](docs/development.md) for workspace commands, manifests, and test setup.
+- [Releases](docs/releases.md) for tagging and Barn publication.
 - Module README files for public module behavior and FQL examples.
 - `ferret.yaml` files and the pinned Specs validator for publication contracts.
 - `go.work` and each `go.mod` for workspace and dependency truth.
