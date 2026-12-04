@@ -1,3 +1,3 @@
-// Package sqlite registers SQLite database helpers under the DB::SQLITE
+// Package sqlite registers SQLite database helpers under the db::sqlite
 // namespace for Ferret hosts.
 package sqlite

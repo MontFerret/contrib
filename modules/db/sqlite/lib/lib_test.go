@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("DB").Namespace("SQLITE")); err != nil {
+	if err := RegisterLib(library.Namespace("db").Namespace("sqlite")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,11 +19,11 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"DB::SQLITE::BEGIN",
-		"DB::SQLITE::CLOSE",
-		"DB::SQLITE::COMMIT",
-		"DB::SQLITE::OPEN",
-		"DB::SQLITE::ROLLBACK",
+		"db::sqlite::begin",
+		"db::sqlite::close",
+		"db::sqlite::commit",
+		"db::sqlite::open",
+		"db::sqlite::rollback",
 	}
 
 	if funcs.Size() != len(expected) {

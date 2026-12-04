@@ -40,7 +40,7 @@ func open(ctx context.Context, policy core.OpenPolicy, arg runtime.Value) (runti
 func Close(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	db, ok := arg.(*core.Connection)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::SQLITE CLOSE failed: expected SQLite database handle")
+		return runtime.None, fmt.Errorf("db::sqlite close failed: expected SQLite database handle")
 	}
 
 	if err := db.Close(); err != nil {
@@ -57,7 +57,7 @@ func Close(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 func Begin(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 	db, ok := arg.(*core.Connection)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::SQLITE BEGIN failed: expected SQLite database handle")
+		return runtime.None, fmt.Errorf("db::sqlite begin failed: expected SQLite database handle")
 	}
 
 	return db.Begin(ctx)
@@ -70,7 +70,7 @@ func Begin(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 func Commit(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	tx, ok := arg.(*core.Transaction)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::SQLITE COMMIT failed: expected SQLite transaction handle")
+		return runtime.None, fmt.Errorf("db::sqlite commit failed: expected SQLite transaction handle")
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -87,7 +87,7 @@ func Commit(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 func Rollback(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	tx, ok := arg.(*core.Transaction)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::SQLITE ROLLBACK failed: expected SQLite transaction handle")
+		return runtime.None, fmt.Errorf("db::sqlite rollback failed: expected SQLite transaction handle")
 	}
 
 	if err := tx.Rollback(); err != nil {
