@@ -1,3 +1,3 @@
 // Package llm registers provider-backed language-model helpers under the
-// AI::LLM namespace.
+// ai::llm namespace.
 package llm

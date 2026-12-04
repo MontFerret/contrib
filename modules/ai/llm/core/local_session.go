@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"strings"
 	"sync"
 
 	commonresource "github.com/MontFerret/contrib/pkg/common/resource"
@@ -118,7 +117,7 @@ func (s *LocalSession) executeOperation(ctx context.Context, operation Operation
 
 	value, response, inputs, err := executeAgainst(ctx, s.model, operation, s.history, s.instructions)
 	if err != nil {
-		return runtime.None, OperationError(strings.ToUpper(string(operation.Mode)), err)
+		return runtime.None, OperationError(string(operation.Mode), err)
 	}
 
 	s.commit(inputs, response.Text)

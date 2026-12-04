@@ -36,11 +36,11 @@ func TestModuleAppliesProviderOverridesInOptionOrder(t *testing.T) {
 	})
 
 	output, err := collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		RETURN AI::LLM::GENERATE(model, "hello")
+		return ai::llm::generate(model, "hello")
 	`)))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -81,7 +81,7 @@ func TestModuleInstallsConfiguredRegistryInRunContext(t *testing.T) {
 	})
 
 	runCtx := core.WithRegistry(context.Background(), callerRegistry)
-	if _, err := collectResult(engine.Run(runCtx, source.NewAnonymous("RETURN true"))); err != nil {
+	if _, err := collectResult(engine.Run(runCtx, source.NewAnonymous("return true"))); err != nil {
 		t.Fatalf("unexpected run error: %v", err)
 	}
 	if observed == nil {
@@ -108,11 +108,11 @@ func TestModuleInstallsConfiguredRegistryInRunContext(t *testing.T) {
 
 func TestModuleRunsGenerationFunction(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		RETURN AI::LLM::GENERATE(model, "hello")
+		return ai::llm::generate(model, "hello")
 	`)
 
 	var actual string
@@ -124,13 +124,13 @@ func TestModuleRunsGenerationFunction(t *testing.T) {
 
 func TestModuleRunsPlainAndScalarQueries(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET many = QUERY "query list" IN model
-		LET one = QUERY ONE "query scalar" IN model USING generate
-		RETURN {many: many, one: one}
+		let many = query "query list" in model
+		let one = query one "query scalar" in model using generate
+		return {many: many, one: one}
 	`)
 
 	var actual struct {
@@ -149,11 +149,11 @@ func TestModuleRunsPlainAndScalarQueries(t *testing.T) {
 
 func TestModuleRunsTwoTurnLocalSession(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET session = AI::LLM::SESSION(model, {
+		let session = ai::llm::session(model, {
 			instructions: "Be concise.",
 			context: {
 				mode: "local",
@@ -162,12 +162,12 @@ func TestModuleRunsTwoTurnLocalSession(t *testing.T) {
 				reserveOutputTokens: 4000
 			}
 		})
-		LET first = AI::LLM::CHAT(session, "first turn")
-		LET second = AI::LLM::CHAT(session, "second turn")
-		RETURN {
+		let first = ai::llm::chat(session, "first turn")
+		let second = ai::llm::chat(session, "second turn")
+		return {
 			first: first,
 			second: second,
-			history: AI::LLM::HISTORY(session)
+			history: ai::llm::history(session)
 		}
 	`)
 
@@ -218,11 +218,11 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 	})
 
 	output, err := collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET summary = AI::LLM::SUMMARIZE(model, "long source text", {
+		let summary = ai::llm::summarize(model, "long source text", {
 			style: "concise",
 			maxWords: 25,
 			instructions: "Prefer active voice.",
@@ -230,13 +230,13 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 			maxOutputTokens: 100,
 			timeout: 0
 		})
-		LET session = AI::LLM::SESSION(model, {})
-		LET ignored = AI::LLM::CHAT(session, "first turn")
-		LET reset = AI::LLM::RESET(session)
-		RETURN {
+		let session = ai::llm::session(model, {})
+		let ignored = ai::llm::chat(session, "first turn")
+		let reset = ai::llm::reset(session)
+		return {
 			summary: summary,
 			reset: reset,
-			history: AI::LLM::HISTORY(session)
+			history: ai::llm::history(session)
 		}
 	`)))
 	if err != nil {
@@ -274,11 +274,11 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 
 func TestModuleRunsExtractionAndClassification(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET extracted = AI::LLM::EXTRACT(model, "Ada scored nine", {
+		let extracted = ai::llm::extract(model, "Ada scored nine", {
 			type: "object",
 			properties: {
 				name: {type: "string"},
@@ -287,12 +287,12 @@ func TestModuleRunsExtractionAndClassification(t *testing.T) {
 			required: ["name", "score"],
 			additionalProperties: false
 		})
-		LET classified = AI::LLM::CLASSIFY(
+		let classified = ai::llm::classify(
 			model,
 			"I was charged twice",
 			["billing", "technical"]
 		)
-		RETURN {extracted: extracted, classified: classified}
+		return {extracted: extracted, classified: classified}
 	`)
 
 	var actual struct {
@@ -334,18 +334,18 @@ func TestModuleClosesEveryExecutionScopedSession(t *testing.T) {
 	})
 
 	_, err = collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET shortcut = AI::LLM::MODEL("openai", {
+		let shortcut = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key",
 			session: true
 		})
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET session = AI::LLM::SESSION(model, {})
-		LET fork = AI::LLM::FORK(session)
-		RETURN {
+		let session = ai::llm::session(model, {})
+		let fork = ai::llm::fork(session)
+		return {
 			shortcut: [shortcut],
 			nested: {session: session, fork: fork}
 		}
@@ -362,15 +362,15 @@ func TestModuleClosesEveryExecutionScopedSession(t *testing.T) {
 
 	observed = nil
 	_, err = collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET session = AI::LLM::MODEL("openai", {
+		let session = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key",
 			session: true
 		})
-		RETURN QUERY COUNT "unsupported" IN session
+		return query count "unsupported" in session
 	`)))
 	if err == nil {
-		t.Fatal("expected unsupported QUERY COUNT error")
+		t.Fatal("expected unsupported query count error")
 	}
 	if observed == nil || observed.Len() != 0 {
 		t.Fatalf("expected failed-run scope cleanup, got %#v", observed)

@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/llm
-namespace: AI::LLM
+namespace: ai::llm
 version: 1.0.0-rc.8
-description: Text generation, chat, extraction, and classification under AI::LLM for Ferret.
+description: Text generation, chat, extraction, and classification under ai::llm for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -27,15 +27,15 @@ categories:
   - text-processing
 exports:
   namespaces:
-    - name: AI::LLM
+    - name: ai::llm
       functions:
-        - MODEL
-        - SESSION
-        - GENERATE
-        - CHAT
-        - SUMMARIZE
-        - EXTRACT
-        - CLASSIFY
-        - RESET
-        - FORK
-        - HISTORY
+        - model
+        - session
+        - generate
+        - chat
+        - summarize
+        - extract
+        - classify
+        - reset
+        - fork
+        - history

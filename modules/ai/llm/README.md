@@ -1,6 +1,6 @@
-# AI::LLM
+# ai::llm
 
-`AI::LLM` exposes text generation, chat, summarization, structured extraction,
+`ai::llm` exposes text generation, chat, summarization, structured extraction,
 and classification to Ferret queries. Version 1 supports OpenAI through the
 Responses API and keeps all conversation state local to the current Ferret run.
 
@@ -15,7 +15,7 @@ engine, err := ferret.New(
 ```
 
 The module name is `ai/llm`, and its functions are registered under the
-`AI::LLM` namespace.
+`ai::llm` namespace.
 
 ## Quick start
 
@@ -24,38 +24,38 @@ the module does not read provider credentials from process environment
 variables.
 
 ```fql
-LET model = AI::LLM::MODEL("openai", {
+let model = ai::llm::model("openai", {
   model: "gpt-5-mini",
   apiKey: @openaiApiKey
 })
 
-LET greeting = AI::LLM::GENERATE(
+let greeting = ai::llm::generate(
   model,
   "Write a one-sentence greeting for a new Ferret user."
 )
 
-LET session = AI::LLM::SESSION(model, {
+let session = ai::llm::session(model, {
   instructions: "Answer as a concise technical guide."
 })
-LET reply = AI::LLM::CHAT(session, "What can I do with AI::LLM?")
+let reply = ai::llm::chat(session, "What can I do with ai::llm?")
 
-RETURN {
+return {
   greeting: greeting,
   reply: reply,
-  history: AI::LLM::HISTORY(session)
+  history: ai::llm::history(session)
 }
 ```
 
 ## API reference
 
-All functions use the `AI::LLM` namespace. Unknown option keys are rejected.
+All functions use the `ai::llm` namespace. Unknown option keys are rejected.
 The operation functions accept either a stateless model or a local session as
 their `target`:
 
-- Functions: [`MODEL`](#model), [`SESSION`](#session),
-  [`GENERATE`](#generate), [`CHAT`](#chat), [`SUMMARIZE`](#summarize),
-  [`EXTRACT`](#extract), [`CLASSIFY`](#classify), [`RESET`](#reset),
-  [`FORK`](#fork), and [`HISTORY`](#history).
+- Functions: [`model`](#model), [`session`](#session),
+  [`generate`](#generate), [`chat`](#chat), [`summarize`](#summarize),
+  [`extract`](#extract), [`classify`](#classify), [`reset`](#reset),
+  [`fork`](#fork), and [`history`](#history).
 - Other APIs: [Query API](#query-api), [Error reference](#error-reference),
   and [Go embedding API](#go-embedding-api).
 
@@ -68,13 +68,13 @@ their `target`:
 
 | Value | Shape or source | Notes |
 |---|---|---|
-| Model | Returned by `MODEL(..., {session: false})` | Stateless and safe for concurrent requests |
-| Session | Returned by `MODEL(..., {session: true})`, `SESSION`, or `FORK` | Local to one Ferret run and serialized per session |
+| Model | Returned by `model(..., {session: false})` | Stateless and safe for concurrent requests |
+| Session | Returned by `model(..., {session: true})`, `session`, or `fork` | Local to one Ferret run and serialized per session |
 | Message | `{role: string, content: string}` | Role is `system`, `developer`, `user`, or `assistant` |
-| Schema | JSON Schema object | Used by `EXTRACT`; see [Structured extraction schemas](#structured-extraction-schemas) |
-| Labels | Nonempty array of unique, nonempty strings | Used by `CLASSIFY` |
+| Schema | JSON Schema object | Used by `extract`; see [Structured extraction schemas](#structured-extraction-schemas) |
+| Labels | Nonempty array of unique, nonempty strings | Used by `classify` |
 | Classification | `{label: string}` | `label` is exactly one of the supplied labels |
-| History | Array of `{role: string, content: string}` | Returned as a copy by `HISTORY` |
+| History | Array of `{role: string, content: string}` | Returned as a copy by `history` |
 
 Models and sessions are opaque Ferret values. Their string, debug, and JSON
 representations do not expose model names, API keys, history, or provider
@@ -86,8 +86,8 @@ keywords inside schema documents remain case-sensitive.
 
 ### Shared execution options
 
-`GENERATE`, `CHAT`, `SUMMARIZE`, `EXTRACT`, and `CLASSIFY` accept these keys in
-their optional function options object. The same keys belong in `OPTIONS` when
+`generate`, `chat`, `summarize`, `extract`, and `classify` accept these keys in
+their optional function options object. The same keys belong in `options` when
 using the [Query API](#query-api).
 
 | Key | Type | Default when omitted | Validation and behavior |
@@ -102,10 +102,10 @@ provider default when model-specific support is unknown. When OpenAI identifies
 `temperature` or `max_output_tokens` as an unsupported option, the operation
 fails with `AI_LLM_INVALID_OPTIONS` and names the rejected public option.
 
-### `MODEL`
+### `model`
 
 ```fql
-AI::LLM::MODEL(provider, options)
+ai::llm::model(provider, options)
 ```
 
 Creates a provider-backed model handle.
@@ -125,21 +125,21 @@ Returns a model when `session` is omitted or `false`. With `session: true`, it
 returns the equivalent of creating a session with default session options.
 
 ```fql
-LET model = AI::LLM::MODEL("openai", {
+let model = ai::llm::model("openai", {
   model: "gpt-5-mini",
   apiKey: @openaiApiKey
 })
-RETURN model
+return model
 ```
 
 Provider identifiers are case-insensitive. The module never reads credentials
 from process environment variables and does not expose credentials through
 value formatting, debugging, or JSON serialization.
 
-### `SESSION`
+### `session`
 
 ```fql
-AI::LLM::SESSION(model, options)
+ai::llm::session(model, options)
 ```
 
 Creates a local conversation session from a stateless model. Passing an
@@ -148,7 +148,7 @@ all defaults.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `model` | Stateless model | Yes | Model returned by `MODEL` with `session: false` |
+| `model` | Stateless model | Yes | Model returned by `model` with `session: false` |
 | `Config` | Object | Yes | Session configuration described below |
 
 | Option | Type | Required | Default | Description |
@@ -170,7 +170,7 @@ the intended model context metadata; provider context-window failures are
 reported as `AI_LLM_CONTEXT_LIMIT_ERROR`.
 
 ```fql
-LET session = AI::LLM::SESSION(model, {
+let session = ai::llm::session(model, {
   instructions: "Answer as a concise technical editor.",
   context: {
     mode: "local",
@@ -179,16 +179,16 @@ LET session = AI::LLM::SESSION(model, {
     reserveOutputTokens: 4000
   }
 })
-RETURN session
+return session
 ```
 
 See [Sessions](#sessions) for history, transaction, cleanup, and cancellation
 behavior.
 
-### `GENERATE`
+### `generate`
 
 ```fql
-AI::LLM::GENERATE(target, prompt[, options])
+ai::llm::generate(target, prompt[, options])
 ```
 
 Generates text from one prompt.
@@ -204,16 +204,16 @@ Returns the generated text as a string. A successful call against a session
 adds the prompt and assistant response to that session's history.
 
 ```fql
-RETURN AI::LLM::GENERATE(model, "Name three uses for a web crawler.", {
+return ai::llm::generate(model, "Name three uses for a web crawler.", {
   instructions: "Use a numbered list.",
   maxOutputTokens: 200
 })
 ```
 
-### `CHAT`
+### `chat`
 
 ```fql
-AI::LLM::CHAT(target, message[, options])
+ai::llm::chat(target, message[, options])
 ```
 
 Generates an assistant response to a user message.
@@ -243,7 +243,7 @@ Returns the assistant response as a string. A successful session call commits
 the supplied messages, final user message, and assistant response atomically.
 
 ```fql
-RETURN AI::LLM::CHAT(model, "What is my project called?", {
+return ai::llm::chat(model, "What is my project called?", {
   messages: [
     {role: "user", content: "My project is called Ferret."},
     {role: "assistant", content: "I will remember that for this request."}
@@ -251,10 +251,10 @@ RETURN AI::LLM::CHAT(model, "What is my project called?", {
 })
 ```
 
-### `SUMMARIZE`
+### `summarize`
 
 ```fql
-AI::LLM::SUMMARIZE(target, text[, options])
+ai::llm::summarize(target, text[, options])
 ```
 
 Summarizes the supplied text and returns the summary as a string.
@@ -272,7 +272,7 @@ Summarizes the supplied text and returns the summary as a string.
 | `instructions` | String | Additional summarization instructions |
 
 ```fql
-RETURN AI::LLM::SUMMARIZE(model, article, {
+return ai::llm::summarize(model, article, {
   style: "bullet points",
   maxWords: 120,
   instructions: "Preserve product names.",
@@ -280,10 +280,10 @@ RETURN AI::LLM::SUMMARIZE(model, article, {
 })
 ```
 
-### `EXTRACT`
+### `extract`
 
 ```fql
-AI::LLM::EXTRACT(target, text, schema[, options])
+ai::llm::extract(target, text, schema[, options])
 ```
 
 Extracts structured data from text, parses the provider response, validates it
@@ -301,7 +301,7 @@ is an optional string containing additional extraction guidance. A successful
 session call records the validated structured response as JSON text.
 
 ```fql
-LET product = AI::LLM::EXTRACT(model, description, {
+let product = ai::llm::extract(model, description, {
   type: "object",
   properties: {
     name: {type: "string"},
@@ -312,16 +312,16 @@ LET product = AI::LLM::EXTRACT(model, description, {
 }, {
   instructions: "Use the advertised price."
 })
-RETURN product
+return product
 ```
 
 See [Structured extraction schemas](#structured-extraction-schemas) for local
 validation and OpenAI-specific schema restrictions.
 
-### `CLASSIFY`
+### `classify`
 
 ```fql
-AI::LLM::CLASSIFY(target, text, labels[, options])
+ai::llm::classify(target, text, labels[, options])
 ```
 
 Selects exactly one label for the supplied text.
@@ -337,7 +337,7 @@ The labels cannot be placed inside the function options object. Returns
 `{label: "..."}`, where `label` is one of the supplied values.
 
 ```fql
-RETURN AI::LLM::CLASSIFY(
+return ai::llm::classify(
   model,
   ticket,
   ["billing", "technical", "account"],
@@ -347,24 +347,24 @@ RETURN AI::LLM::CLASSIFY(
 )
 ```
 
-### `RESET`
+### `reset`
 
 ```fql
-AI::LLM::RESET(session)
+ai::llm::reset(session)
 ```
 
 Clears all visible history from a local session and returns `true`. The
 session's model and session options remain unchanged.
 
 ```fql
-LET cleared = AI::LLM::RESET(session)
-RETURN {cleared: cleared, history: AI::LLM::HISTORY(session)}
+let cleared = ai::llm::reset(session)
+return {cleared: cleared, history: ai::llm::history(session)}
 ```
 
-### `FORK`
+### `fork`
 
 ```fql
-AI::LLM::FORK(session)
+ai::llm::fork(session)
 ```
 
 Returns a new independent session with the same model, options, and copied
@@ -373,21 +373,21 @@ The fork is owned by the current Ferret run and is closed with the other
 run-scoped sessions.
 
 ```fql
-LET alternate = AI::LLM::FORK(session)
-RETURN AI::LLM::CHAT(alternate, "Give me a different answer.")
+let alternate = ai::llm::fork(session)
+return ai::llm::chat(alternate, "Give me a different answer.")
 ```
 
-### `HISTORY`
+### `history`
 
 ```fql
-AI::LLM::HISTORY(session)
+ai::llm::history(session)
 ```
 
 Returns a copied array of visible `{role, content}` messages. Reading or
 modifying the returned array does not mutate the session.
 
 ```fql
-RETURN AI::LLM::HISTORY(session)
+return ai::llm::history(session)
 ```
 
 ## Structured extraction schemas
@@ -416,20 +416,20 @@ OpenAI-specific and are not imposed on custom providers.
 Models and sessions implement Ferret's Queryable contract:
 
 ```fql
-QUERY [ONE] expression IN target [USING mode]
-  [WITH semanticOptions]
-  [OPTIONS executionOptions]
+query [one] expression in target [using mode]
+  [with semanticOptions]
+  [options executionOptions]
 ```
 
 - `expression` supplies the text processed by the selected operation.
 - `target` is a model or session.
-- `USING` selects the operation. Omitting it is equivalent to
-  `USING generate`.
-- `WITH` contains only operation-specific semantic data.
-- `OPTIONS` contains only `temperature`, `maxOutputTokens`, and `timeout` from
+- `using` selects the operation. Omitting it is equivalent to
+  `using generate`.
+- `with` contains only operation-specific semantic data.
+- `options` contains only `temperature`, `maxOutputTokens`, and `timeout` from
   [Shared execution options](#shared-execution-options).
 
-| `USING` mode | Expression meaning | Allowed `WITH` keys | Required `WITH` keys | Scalar result |
+| `using` mode | Expression meaning | Allowed `with` keys | Required `with` keys | Scalar result |
 |---|---|---|---|---|
 | Omitted or `generate` | User prompt | `instructions` | None | String |
 | `chat` | Final user message | `messages`, `instructions` | None | String |
@@ -438,30 +438,30 @@ QUERY [ONE] expression IN target [USING mode]
 | `classify` | Text to classify | `labels`, `instructions` | `labels` | `{label: "..."}` |
 
 Unlike the function API, Query places the extraction schema and classification
-labels in `WITH`. Semantic keys are invalid in `OPTIONS`, and execution keys
-are invalid in `WITH`.
+labels in `with`. Semantic keys are invalid in `options`, and execution keys
+are invalid in `with`.
 
 ### Text Query examples
 
 ```fql
-LET model = AI::LLM::MODEL("openai", {
+let model = ai::llm::model("openai", {
   model: "gpt-5-mini",
   apiKey: @openaiApiKey
 })
 
-LET generated = QUERY ONE "Write a haiku about parsers." IN model
-LET summary = QUERY ONE article IN model USING summarize
-  WITH {style: "concise", maxWords: 80}
-  OPTIONS {maxOutputTokens: 300, timeout: 30000}
+let generated = query one "Write a haiku about parsers." in model
+let summary = query one article in model using summarize
+  with {style: "concise", maxWords: 80}
+  options {maxOutputTokens: 300, timeout: 30000}
 
-RETURN {generated: generated, summary: summary}
+return {generated: generated, summary: summary}
 ```
 
 ### Structured Query examples
 
 ```fql
-LET product = QUERY ONE description IN model USING extract
-  WITH {
+let product = query one description in model using extract
+  with {
     schema: {
       type: "object",
       properties: {
@@ -473,33 +473,33 @@ LET product = QUERY ONE description IN model USING extract
     },
     instructions: "Use the advertised price."
   }
-  OPTIONS {timeout: 30000}
+  options {timeout: 30000}
 
-LET category = QUERY ONE ticket IN model USING classify
-  WITH {
+let category = query one ticket in model using classify
+  with {
     labels: ["billing", "technical", "account"],
     instructions: "Choose the primary support queue."
   }
 
-RETURN {product: product, category: category}
+return {product: product, category: category}
 ```
 
-Plain `QUERY` returns a singleton list because Ferret's queryable contract is
-list-valued. Use `QUERY ONE` for the scalar result that matches the function
-API. `QUERY COUNT` and `QUERY EXISTS` are deliberately unsupported because
+Plain `query` returns a singleton list because Ferret's queryable contract is
+list-valued. Use `query one` for the scalar result that matches the function
+API. `query count` and `query exists` are deliberately unsupported because
 either modifier would otherwise cause a potentially billable, state-mutating
 provider request.
 
 ```fql
-RETURN QUERY ONE email.body IN model USING summarize
+return query one email.body in model using summarize
 ```
 
 ## Sessions
 
-`SESSION` accepts only a stateless model:
+`session` accepts only a stateless model:
 
 ```fql
-LET session = AI::LLM::SESSION(model, {
+let session = ai::llm::session(model, {
   instructions: "Answer as a concise technical editor.",
   context: {
     mode: "local",
@@ -509,12 +509,12 @@ LET session = AI::LLM::SESSION(model, {
   }
 })
 
-LET first = AI::LLM::CHAT(session, "My API returns widgets.")
-LET second = AI::LLM::CHAT(session, "What does my API return?")
-RETURN {
+let first = ai::llm::chat(session, "My API returns widgets.")
+let second = ai::llm::chat(session, "What does my API return?")
+return {
   first: first,
   second: second,
-  history: AI::LLM::HISTORY(session)
+  history: ai::llm::history(session)
 }
 ```
 
@@ -530,14 +530,14 @@ assistant response atomically. Failed, refused, malformed, or schema-invalid
 responses do not change history. Structured assistant responses appear in
 history as their validated JSON text.
 
-`RESET` clears history, `FORK` creates an independent copy, and `HISTORY`
-returns a copy. Sessions created by `MODEL(..., {session: true})`, `SESSION`, or
-`FORK` are scoped to the current Ferret execution and are closed after that run,
+`reset` clears history, `fork` creates an independent copy, and `history`
+returns a copy. Sessions created by `model(..., {session: true})`, `session`, or
+`fork` are scoped to the current Ferret execution and are closed after that run,
 including sessions nested in arrays or objects.
 
 ## Error reference
 
-AI::LLM errors have stable codes. Provider errors are sanitized and do not
+ai::llm errors have stable codes. Provider errors are sanitized and do not
 expose credentials or raw provider response bodies.
 
 | Code | Meaning |
