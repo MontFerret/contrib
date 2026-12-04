@@ -102,7 +102,7 @@ user:
 			t.Fatal("expected multiple document error")
 		}
 
-		if !strings.Contains(err.Error(), "multiple YAML documents provided to YAML::DECODE") {
+		if !strings.Contains(err.Error(), "multiple YAML documents provided to yaml::decode") {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})

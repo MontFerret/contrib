@@ -1,12 +1,12 @@
 # YAML Module
 
-`github.com/MontFerret/contrib/modules/yaml` registers YAML helpers under the `YAML` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/yaml` registers YAML helpers under the `yaml` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `YAML::DECODE`
-- `YAML::DECODE_ALL`
-- `YAML::ENCODE`
+- `yaml::decode`
+- `yaml::decode_all`
+- `yaml::encode`
 
 ## Install
 
@@ -46,9 +46,9 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `YAML::DECODE` | `YAML::DECODE(data)` | `Any` | Decodes exactly one YAML document. Rejects streams with multiple documents. |
-| `YAML::DECODE_ALL` | `YAML::DECODE_ALL(data)` | `Any[]` | Decodes all YAML documents from a YAML stream in order. |
-| `YAML::ENCODE` | `YAML::ENCODE(value)` | `String` | Encodes a supported Ferret runtime value into YAML text. |
+| `yaml::decode` | `yaml::decode(data)` | `Any` | Decodes exactly one YAML document. Rejects streams with multiple documents. |
+| `yaml::decode_all` | `yaml::decode_all(data)` | `Any[]` | Decodes all YAML documents from a YAML stream in order. |
+| `yaml::encode` | `yaml::encode(value)` | `String` | Encodes a supported Ferret runtime value into YAML text. |
 
 ## Type Mapping
 
@@ -69,7 +69,7 @@ Decoded YAML values map to Ferret runtime values as follows:
 ### Decode A Single Document
 
 ```fql
-RETURN YAML::DECODE("
+return yaml::decode("
 name: Alice
 age: 30
 active: true
@@ -79,7 +79,7 @@ active: true
 ### Decode A Multi-Document Stream
 
 ```fql
-RETURN YAML::DECODE_ALL("
+return yaml::decode_all("
 ---
 name: Alice
 ---
@@ -91,7 +91,7 @@ name: Alice
 ### Encode A Value
 
 ```fql
-RETURN YAML::ENCODE({
+return yaml::encode({
   name: "Alice",
   age: 30,
   tags: ["yaml", "ferret"]
@@ -100,9 +100,9 @@ RETURN YAML::ENCODE({
 
 ## Behavior Notes
 
-- `YAML::DECODE` and `YAML::DECODE_ALL` accept both string and binary YAML input.
+- `yaml::decode` and `yaml::decode_all` accept both string and binary YAML input.
 - Empty input is rejected by both decode functions.
-- `YAML::DECODE` rejects YAML streams that contain more than one document.
+- `yaml::decode` rejects YAML streams that contain more than one document.
 - Anchors, aliases, and merge keys are accepted only when they resolve to ordinary data values.
-- `YAML::ENCODE` supports only plain data values; unsupported runtime types such as binary, datetime, and iterator-like values return an error.
+- `yaml::encode` supports only plain data values; unsupported runtime types such as binary, datetime, and iterator-like values return an error.
 - Output formatting is implementation-defined in v1.

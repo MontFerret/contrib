@@ -26,7 +26,7 @@ func Decode(ctx context.Context, data runtime.String) (runtime.Value, error) {
 	}
 
 	if len(docs) > 1 {
-		return nil, newError("multiple YAML documents provided to YAML::DECODE")
+		return nil, newError("multiple YAML documents provided to yaml::decode")
 	}
 
 	return normalizeValue(ctx, docs[0])

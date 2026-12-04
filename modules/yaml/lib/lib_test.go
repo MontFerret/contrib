@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("YAML")); err != nil {
+	if err := RegisterLib(library.Namespace("yaml")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,9 +19,9 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"YAML::DECODE",
-		"YAML::DECODE_ALL",
-		"YAML::ENCODE",
+		"yaml::decode",
+		"yaml::decode_all",
+		"yaml::encode",
 	}
 
 	if funcs.Size() != len(expected) {
