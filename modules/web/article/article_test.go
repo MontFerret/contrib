@@ -37,7 +37,7 @@ func TestRegisterInstallsSessionExtractor(t *testing.T) {
 		}),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		RETURN WEB::ARTICLE::MARKDOWN("
+		return web::article::markdown("
 			<html>
 			  <body>
 			    <article class='story'>

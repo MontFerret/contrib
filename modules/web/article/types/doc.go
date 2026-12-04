@@ -1,2 +1,2 @@
-// Package types contains WEB::ARTICLE public model types.
+// Package types contains web::article public model types.
 package types

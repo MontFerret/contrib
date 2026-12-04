@@ -1,0 +1,10 @@
+// Uppercase and mixed-case spellings remain supported alongside canonical lowercase.
+LET url = @lab.static.static + "/article.html"
+LET doc = DOCUMENT(url)
+LET upper = WEB::ARTICLE::EXTRACT(doc)
+LET mixed = Web::Article::Extract(doc)
+
+T::EQ(upper.title, "Ferret Lab Article Fixture")
+T::EQ(mixed.title, upper.title)
+
+RETURN NONE

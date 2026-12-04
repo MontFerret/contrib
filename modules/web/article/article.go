@@ -9,11 +9,11 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the WEB::ARTICLE module, which registers the WEB::ARTICLE
+// New returns the web::article module, which registers the web::article
 // namespace functions on a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("web/article", func(bootstrap module.Bootstrap) error {
-		if err := lib.RegisterLib(bootstrap.Host().Library().Namespace("WEB").Namespace("ARTICLE")); err != nil {
+		if err := lib.RegisterLib(bootstrap.Host().Library().Namespace("web").Namespace("article")); err != nil {
 			return err
 		}
 

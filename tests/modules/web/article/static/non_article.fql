@@ -1,7 +1,7 @@
-LET url = @lab.static.static + "/simple.html"
-LET doc = DOCUMENT(url)
+let url = @lab.static.static + "/simple.html"
+let doc = document(url)
 
-T::NONE(WEB::ARTICLE::TEXT(doc))
-T::NONE(WEB::ARTICLE::MARKDOWN(doc))
+t::none(web::article::text(doc))
+t::none(web::article::markdown(doc))
 
-RETURN NONE
+return none

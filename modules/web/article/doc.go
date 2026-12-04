@@ -1,2 +1,2 @@
-// Package article contains WEB::ARTICLE helpers and internals.
+// Package article contains web::article helpers and internals.
 package article
