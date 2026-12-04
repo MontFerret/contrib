@@ -1,16 +1,16 @@
 # XML Module
 
-`github.com/MontFerret/contrib/modules/xml` registers XML helpers under the `XML` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/xml` registers XML helpers under the `xml` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `XML::ROOT`
-- `XML::TEXT`
-- `XML::ATTR`
-- `XML::CHILDREN`
-- `XML::DECODE`
-- `XML::DECODE_STREAM`
-- `XML::ENCODE`
+- `xml::root`
+- `xml::text`
+- `xml::attr`
+- `xml::children`
+- `xml::decode`
+- `xml::decode_stream`
+- `xml::encode`
 
 ## Install
 
@@ -50,13 +50,13 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `XML::ROOT` | `XML::ROOT(value)` | `Object \| None` | Returns the root element for a document, the element itself, or `None` for text nodes. |
-| `XML::TEXT` | `XML::TEXT(value)` | `String` | Concatenates descendant text in document order. |
-| `XML::ATTR` | `XML::ATTR(value, name)` | `String \| None` | Returns an attribute value from a document root or element. |
-| `XML::CHILDREN` | `XML::CHILDREN(value)` | `Array` | Returns element children, delegates through document roots, or `[]` for text nodes. |
-| `XML::DECODE` | `XML::DECODE(data)` | `Object` | Decodes XML text into a normalized document object. |
-| `XML::DECODE_STREAM` | `XML::DECODE_STREAM(data)` | `Iterator<Object>` | Streams normalized XML events. |
-| `XML::ENCODE` | `XML::ENCODE(value)` | `String` | Encodes a normalized document or element object into XML text. |
+| `xml::root` | `xml::root(value)` | `Object \| None` | Returns the root element for a document, the element itself, or `None` for text nodes. |
+| `xml::text` | `xml::text(value)` | `String` | Concatenates descendant text in document order. |
+| `xml::attr` | `xml::attr(value, name)` | `String \| None` | Returns an attribute value from a document root or element. |
+| `xml::children` | `xml::children(value)` | `Array` | Returns element children, delegates through document roots, or `[]` for text nodes. |
+| `xml::decode` | `xml::decode(data)` | `Object` | Decodes XML text into a normalized document object. |
+| `xml::decode_stream` | `xml::decode_stream(data)` | `Iterator<Object>` | Streams normalized XML events. |
+| `xml::encode` | `xml::encode(value)` | `String` | Encodes a normalized document or element object into XML text. |
 
 ## Decoded Shapes
 
@@ -76,7 +76,7 @@ Decoded documents use a stable, normalized object model:
 }
 ```
 
-`XML::DECODE_STREAM` yields event objects in this shape:
+`xml::decode_stream` yields event objects in this shape:
 
 ```json
 { "type": "startElement", "name": "book", "attrs": { "id": "123" } }
@@ -89,46 +89,46 @@ Decoded documents use a stable, normalized object model:
 ### Decode A Document
 
 ```fql
-RETURN XML::DECODE("<book id=\"123\"><title>Hello</title></book>")
+return xml::decode("<book id=\"123\"><title>Hello</title></book>")
 ```
 
 ### Stream XML Events
 
 ```fql
-FOR event IN XML::DECODE_STREAM("<book><title>Hello</title></book>")
-RETURN event
+for event in xml::decode_stream("<book><title>Hello</title></book>")
+return event
 ```
 
 ### Access The Root Element
 
 ```fql
-LET doc = XML::DECODE("<book id=\"123\"><title>Hello</title></book>")
-RETURN XML::ROOT(doc)
+let doc = xml::decode("<book id=\"123\"><title>Hello</title></book>")
+return xml::root(doc)
 ```
 
 ### Read Descendant Text
 
 ```fql
-LET doc = XML::DECODE("<book><title>Hello</title><subtitle>World</subtitle></book>")
-RETURN XML::TEXT(doc)
+let doc = xml::decode("<book><title>Hello</title><subtitle>World</subtitle></book>")
+return xml::text(doc)
 ```
 
 ### Read Attributes And Children
 
 ```fql
-LET doc = XML::DECODE("<book id=\"123\"><title>Hello</title></book>")
-LET root = XML::ROOT(doc)
+let doc = xml::decode("<book id=\"123\"><title>Hello</title></book>")
+let root = xml::root(doc)
 
-RETURN {
-  id: XML::ATTR(root, "id"),
-  children: XML::CHILDREN(root)
+return {
+  id: xml::attr(root, "id"),
+  children: xml::children(root)
 }
 ```
 
 ### Encode A Normalized Element
 
 ```fql
-RETURN XML::ENCODE({
+return xml::encode({
   type: "element",
   name: "book",
   attrs: { id: "123" },
@@ -140,15 +140,15 @@ RETURN XML::ENCODE({
 
 ## Behavior Notes
 
-- `XML::ROOT`, `XML::TEXT`, `XML::ATTR`, and `XML::CHILDREN` operate on normalized XML document, element, and text nodes.
-- `XML::ROOT(document)` returns the document root, `XML::ROOT(element)` returns the element, and `XML::ROOT(text)` returns `None`.
-- `XML::TEXT` concatenates nested text nodes in document order and returns an empty string when no descendant text exists.
-- `XML::ATTR` returns `None` for missing attributes and for text nodes.
-- `XML::CHILDREN(text)` returns a fresh empty array.
-- `XML::DECODE` and `XML::DECODE_STREAM` accept both string and binary XML input.
+- `xml::root`, `xml::text`, `xml::attr`, and `xml::children` operate on normalized XML document, element, and text nodes.
+- `xml::root(document)` returns the document root, `xml::root(element)` returns the element, and `xml::root(text)` returns `None`.
+- `xml::text` concatenates nested text nodes in document order and returns an empty string when no descendant text exists.
+- `xml::attr` returns `None` for missing attributes and for text nodes.
+- `xml::children(text)` returns a fresh empty array.
+- `xml::decode` and `xml::decode_stream` accept both string and binary XML input.
 - Qualified names such as `ns:book` and `xmlns:ns` are preserved exactly.
 - CDATA is normalized into `text` nodes or events.
 - Comments, directives, and processing instructions are skipped in v1.
 - Text inside elements is preserved exactly, including whitespace-only text nodes.
 - Whitespace-only text outside the single root element is ignored.
-- `XML::ENCODE` sorts attribute names for deterministic output because Ferret objects are unordered.
+- `xml::encode` sorts attribute names for deterministic output because Ferret objects are unordered.
