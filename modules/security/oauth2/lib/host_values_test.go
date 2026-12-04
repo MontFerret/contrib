@@ -191,7 +191,7 @@ func TestTokenHostPropertiesAndExplicitAccessors(t *testing.T) {
 
 	header, err := AuthHeader(ctx, token)
 	if err != nil {
-		t.Fatalf("AUTH_HEADER: %v", err)
+		t.Fatalf("auth_header: %v", err)
 	}
 	authorization, err := header.(runtime.KeyReadable).Get(ctx, runtime.NewString("Authorization"))
 	if err != nil {
@@ -211,10 +211,10 @@ func TestTokenHelpersReturnNoneForUnknownOptionalValues(t *testing.T) {
 	})
 
 	for name, function := range map[string]runtime.Function{
-		"REFRESH_TOKEN": RefreshToken,
-		"ID_TOKEN":      IDToken,
-		"EXPIRES_AT":    ExpiresAt,
-		"VALID_FOR":     ValidFor,
+		"refresh_token": RefreshToken,
+		"id_token":      IDToken,
+		"expires_at":    ExpiresAt,
+		"valid_for":     ValidFor,
 	} {
 		value, err := function(context.Background(), token)
 		if err != nil {
@@ -246,10 +246,10 @@ func TestExpiredUsesIntegerMillisecondSkew(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("EXPIRED: %v", err)
+		t.Fatalf("expired: %v", err)
 	}
 	if expired != runtime.True {
-		t.Fatalf("EXPIRED = %v, want true", expired)
+		t.Fatalf("expired = %v, want true", expired)
 	}
 
 	_, err = Expired(
@@ -260,7 +260,7 @@ func TestExpiredUsesIntegerMillisecondSkew(t *testing.T) {
 		}),
 	)
 	if err == nil {
-		t.Fatal("EXPIRED accepted a floating-point duration")
+		t.Fatal("expired accepted a floating-point duration")
 	}
 }
 
@@ -275,7 +275,7 @@ func TestAuthHeaderRejectsNonBearerAndInjection(t *testing.T) {
 
 	for _, token := range tests {
 		if _, err := AuthHeader(context.Background(), newTokenValue(token)); err == nil {
-			t.Fatalf("expected AUTH_HEADER error for %#v", token)
+			t.Fatalf("expected auth_header error for %#v", token)
 		}
 	}
 }

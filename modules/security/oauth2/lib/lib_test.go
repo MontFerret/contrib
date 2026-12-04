@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLibRegistersCompleteNamespace(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("SECURITY").Namespace("OAUTH2")); err != nil {
+	if err := RegisterLib(library.Namespace("security").Namespace("oauth2")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,21 +19,21 @@ func TestRegisterLibRegistersCompleteNamespace(t *testing.T) {
 	}
 
 	expected := []string{
-		"SECURITY::OAUTH2::ACCESS_TOKEN",
-		"SECURITY::OAUTH2::AUTH_HEADER",
-		"SECURITY::OAUTH2::CLIENT",
-		"SECURITY::OAUTH2::CLIENT_CREDENTIALS",
-		"SECURITY::OAUTH2::DISCOVER",
-		"SECURITY::OAUTH2::EXPIRED",
-		"SECURITY::OAUTH2::EXPIRES_AT",
-		"SECURITY::OAUTH2::ID_TOKEN",
-		"SECURITY::OAUTH2::PROVIDER",
-		"SECURITY::OAUTH2::REFRESH",
-		"SECURITY::OAUTH2::REFRESH_TOKEN",
-		"SECURITY::OAUTH2::SCOPES",
-		"SECURITY::OAUTH2::TOKEN",
-		"SECURITY::OAUTH2::TOKEN_TYPE",
-		"SECURITY::OAUTH2::VALID_FOR",
+		"security::oauth2::access_token",
+		"security::oauth2::auth_header",
+		"security::oauth2::client",
+		"security::oauth2::client_credentials",
+		"security::oauth2::discover",
+		"security::oauth2::expired",
+		"security::oauth2::expires_at",
+		"security::oauth2::id_token",
+		"security::oauth2::provider",
+		"security::oauth2::refresh",
+		"security::oauth2::refresh_token",
+		"security::oauth2::scopes",
+		"security::oauth2::token",
+		"security::oauth2::token_type",
+		"security::oauth2::valid_for",
 	}
 
 	actual := functions.List()
@@ -46,12 +46,23 @@ func TestRegisterLibRegistersCompleteNamespace(t *testing.T) {
 	if !slices.Equal(actual, expected) {
 		t.Fatalf("registered names = %v, want %v", actual, expected)
 	}
+
+	// Every function is registered once, as a variadic definition that
+	// validates its own arity.
+	variadic := functions.Var().Names()
+	slices.Sort(variadic)
+
+	if !slices.Equal(variadic, expected) {
+		t.Fatalf("variadic names = %v, want %v", variadic, expected)
+	}
 }
 
 func TestRegisterLibIsAtomicOnDuplicate(t *testing.T) {
 	library := runtime.NewLibrary()
-	namespace := library.Namespace("SECURITY").Namespace("OAUTH2")
+	namespace := library.Namespace("security").Namespace("oauth2")
 
+	// The uppercase spelling differs from the canonical "token" only by case,
+	// so it must be treated as the same name and arity.
 	namespace.Function().Var().Add("TOKEN", Token)
 	if err := RegisterLib(namespace); err == nil {
 		t.Fatal("expected duplicate registration error")

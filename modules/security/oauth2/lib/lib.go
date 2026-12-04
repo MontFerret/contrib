@@ -5,24 +5,24 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib atomically registers the SECURITY::OAUTH2 namespace functions.
+// RegisterLib atomically registers the security::oauth2 namespace functions.
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("DISCOVER", Discover),
-		sdk.Func("PROVIDER", Provider),
-		sdk.Func("CLIENT", Client),
-		sdk.Func("CLIENT_CREDENTIALS", ClientCredentials),
-		sdk.Func("REFRESH", Refresh),
-		sdk.Func("TOKEN", Token),
-		sdk.Func("ACCESS_TOKEN", AccessToken),
-		sdk.Func("REFRESH_TOKEN", RefreshToken),
-		sdk.Func("ID_TOKEN", IDToken),
-		sdk.Func("TOKEN_TYPE", TokenType),
-		sdk.Func("SCOPES", Scopes),
-		sdk.Func("EXPIRES_AT", ExpiresAt),
-		sdk.Func("EXPIRED", Expired),
-		sdk.Func("VALID_FOR", ValidFor),
-		sdk.Func("AUTH_HEADER", AuthHeader),
+		sdk.Func("discover", Discover),
+		sdk.Func("provider", Provider),
+		sdk.Func("client", Client),
+		sdk.Func("client_credentials", ClientCredentials),
+		sdk.Func("refresh", Refresh),
+		sdk.Func("token", Token),
+		sdk.Func("access_token", AccessToken),
+		sdk.Func("refresh_token", RefreshToken),
+		sdk.Func("id_token", IDToken),
+		sdk.Func("token_type", TokenType),
+		sdk.Func("scopes", Scopes),
+		sdk.Func("expires_at", ExpiresAt),
+		sdk.Func("expired", Expired),
+		sdk.Func("valid_for", ValidFor),
+		sdk.Func("auth_header", AuthHeader),
 	)
 }

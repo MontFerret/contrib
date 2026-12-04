@@ -1,7 +1,12 @@
 # OAuth 2.0
 
 The OAuth 2.0 module provides machine-to-machine token acquisition and token
-lifecycle helpers under `SECURITY::OAUTH2`.
+lifecycle helpers under `security::oauth2`.
+
+Lowercase namespaces and snake_case function names are the canonical
+spelling. FQL names are case-insensitive, so existing calls such as
+`SECURITY::OAUTH2::CLIENT_CREDENTIALS` continue to resolve to the same
+functions.
 
 It supports:
 
@@ -24,25 +29,25 @@ persistence, revocation and introspection requests, DPoP, mutual TLS, and
 Use aliases when importing module namespaces:
 
 ```fql
-USE SECURITY::OAUTH2 AS oauth2
-USE NET::REST AS rest
+use security::oauth2 as oauth2
+use net::rest as rest
 
-LET provider = oauth2::DISCOVER(@issuer, {
+let provider = oauth2::discover(@issuer, {
   timeout: 10000
 })
-LET client = oauth2::CLIENT(provider, {
+let client = oauth2::client(provider, {
   clientID: @clientID,
   clientSecret: @clientSecret
 })
-LET token = oauth2::CLIENT_CREDENTIALS(client, {
+let token = oauth2::client_credentials(client, {
   scope: ["inventory:read"]
 })
-LET api = rest::CLIENT({
+let api = rest::client({
   baseUrl: @apiURL,
-  headers: oauth2::AUTH_HEADER(token)
+  headers: oauth2::auth_header(token)
 })
 
-RETURN QUERY "/inventory" IN api
+return query "/inventory" in api
 ```
 
 All option durations are non-negative integer milliseconds. For example,
@@ -52,11 +57,11 @@ All option durations are non-negative integer milliseconds. For example,
 
 ### Discovery
 
-`DISCOVER(issuer, options?)` loads RFC 8414 OAuth authorization-server
+`discover(issuer, options?)` loads RFC 8414 OAuth authorization-server
 metadata:
 
 ```fql
-LET provider = SECURITY::OAUTH2::DISCOVER("https://auth.example.com/tenant", {
+let provider = security::oauth2::discover("https://auth.example.com/tenant", {
   timeout: 10000
 })
 ```
@@ -80,10 +85,10 @@ RFC defaults.
 
 ### Manual configuration
 
-`PROVIDER(config)` creates a provider without network discovery:
+`provider(config)` creates a provider without network discovery:
 
 ```fql
-LET provider = SECURITY::OAUTH2::PROVIDER({
+let provider = security::oauth2::provider({
   issuer: "https://auth.example.com",
   authorizationEndpoint: "https://auth.example.com/oauth/authorize",
   tokenEndpoint: "https://auth.example.com/oauth/token",
@@ -110,7 +115,7 @@ authentication method.
 For local development, HTTP URL validation can be enabled explicitly:
 
 ```fql
-LET provider = SECURITY::OAUTH2::PROVIDER({
+let provider = security::oauth2::provider({
   tokenEndpoint: "http://127.0.0.1:8080/oauth/token",
   insecureAllowHTTP: true
 })
@@ -134,10 +139,10 @@ Provider values expose these safe properties:
 
 ## Clients
 
-`CLIENT(provider, config)` creates an OAuth client:
+`client(provider, config)` creates an OAuth client:
 
 ```fql
-LET client = SECURITY::OAUTH2::CLIENT(provider, {
+let client = security::oauth2::client(provider, {
   clientID: @clientID,
   clientSecret: @clientSecret,
   authMethod: "client_secret_basic"
@@ -167,11 +172,11 @@ Client values expose their provider, `clientID`, `authMethod`, and
 
 ## Client credentials
 
-`CLIENT_CREDENTIALS(client, options?)` requests a token with
+`client_credentials(client, options?)` requests a token with
 `grant_type=client_credentials`:
 
 ```fql
-LET token = SECURITY::OAUTH2::CLIENT_CREDENTIALS(client, {
+let token = security::oauth2::client_credentials(client, {
   scope: ["users:read", "projects:read"],
   audience: "https://api.example.com",
   parameters: {
@@ -186,7 +191,7 @@ LET token = SECURITY::OAUTH2::CLIENT_CREDENTIALS(client, {
 
 `scope` accepts a space-separated string or an array of strings. Parameters
 accept scalar values or scalar arrays; arrays are encoded as repeated form
-fields and `NONE` values are omitted. Nested objects are rejected.
+fields and `none` values are omitted. Nested objects are rejected.
 
 Client authentication fields are always reserved, including `client_id`,
 `client_secret`, `client_assertion`, and `client_assertion_type`. Client
@@ -195,16 +200,16 @@ cannot be replaced through `parameters`.
 
 ## Refreshing a token
 
-`REFRESH(client, tokenOrOptions)` can refresh an existing token set:
+`refresh(client, tokenOrOptions)` can refresh an existing token set:
 
 ```fql
-LET refreshed = SECURITY::OAUTH2::REFRESH(client, token)
+let refreshed = security::oauth2::refresh(client, token)
 ```
 
 It can also accept an explicit refresh-token options object:
 
 ```fql
-LET refreshed = SECURITY::OAUTH2::REFRESH(client, {
+let refreshed = security::oauth2::refresh(client, {
   refreshToken: @refreshToken,
   scope: ["users:read"],
   parameters: {
@@ -224,11 +229,11 @@ Refresh requests reserve all client authentication fields plus `grant_type`,
 
 ## Extension grants
 
-`TOKEN(client, parameters)` is the advanced escape hatch for token-endpoint
+`token(client, parameters)` is the advanced escape hatch for token-endpoint
 extension grants:
 
 ```fql
-LET token = SECURITY::OAUTH2::TOKEN(client, {
+let token = security::oauth2::token(client, {
   grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
   assertion: @assertion,
   scope: "users:read"
@@ -251,7 +256,7 @@ Token-set properties intentionally expose only safe inspection data:
 - `hasRefreshToken`
 - `hasIDToken`
 
-Unknown expiration is represented as `NONE` by `expiresAt` and `validFor`.
+Unknown expiration is represented as `none` by `expiresAt` and `validFor`.
 `expired` is `false` when expiration is unknown. `validFor` is the remaining
 integer milliseconds, rounded up and clamped to zero.
 
@@ -259,32 +264,32 @@ The helper functions are:
 
 | Function | Result |
 | --- | --- |
-| `ACCESS_TOKEN(token)` | Raw access-token string. |
-| `REFRESH_TOKEN(token)` | Raw refresh-token string, or `NONE`. |
-| `ID_TOKEN(token)` | Raw ID-token string, or `NONE`. No parsing or validation is performed. |
-| `TOKEN_TYPE(token)` | Token-type string returned by the provider. |
-| `SCOPES(token)` | Scope strings split on ASCII spaces. |
-| `EXPIRES_AT(token)` | Ferret timestamp, or `NONE` when unknown. |
-| `EXPIRED(token, options?)` | Whether the token is expired, optionally applying a millisecond `skew`. |
-| `VALID_FOR(token)` | Remaining integer milliseconds, or `NONE` when unknown. |
-| `AUTH_HEADER(token)` | `{ Authorization: "Bearer <access-token>" }`. |
+| `access_token(token)` | Raw access-token string. |
+| `refresh_token(token)` | Raw refresh-token string, or `none`. |
+| `id_token(token)` | Raw ID-token string, or `none`. No parsing or validation is performed. |
+| `token_type(token)` | Token-type string returned by the provider. |
+| `scopes(token)` | Scope strings split on ASCII spaces. |
+| `expires_at(token)` | Ferret timestamp, or `none` when unknown. |
+| `expired(token, options?)` | Whether the token is expired, optionally applying a millisecond `skew`. |
+| `valid_for(token)` | Remaining integer milliseconds, or `none` when unknown. |
+| `auth_header(token)` | `{ Authorization: "Bearer <access-token>" }`. |
 
 For example:
 
 ```fql
-LET shouldRefresh = SECURITY::OAUTH2::EXPIRED(token, {
+let shouldRefresh = security::oauth2::expired(token, {
   skew: 30000
 })
 
-RETURN {
-  tokenType: SECURITY::OAUTH2::TOKEN_TYPE(token),
-  scopes: SECURITY::OAUTH2::SCOPES(token),
-  expiresAt: SECURITY::OAUTH2::EXPIRES_AT(token),
+return {
+  tokenType: security::oauth2::token_type(token),
+  scopes: security::oauth2::scopes(token),
+  expiresAt: security::oauth2::expires_at(token),
   shouldRefresh: shouldRefresh
 }
 ```
 
-`AUTH_HEADER` accepts only case-insensitive `Bearer` token types and always
+`auth_header` accepts only case-insensitive `Bearer` token types and always
 emits the canonical `Bearer` scheme. It validates the OAuth Bearer token
 grammar before producing the header, preventing control-character and header
 injection. Other token types remain inspectable but cannot use this helper.
@@ -302,13 +307,13 @@ themselves contain credentials.
 The following functions intentionally materialize secrets:
 
 ```fql
-SECURITY::OAUTH2::ACCESS_TOKEN(token)
-SECURITY::OAUTH2::REFRESH_TOKEN(token)
-SECURITY::OAUTH2::ID_TOKEN(token)
-SECURITY::OAUTH2::AUTH_HEADER(token)
+security::oauth2::access_token(token)
+security::oauth2::refresh_token(token)
+security::oauth2::id_token(token)
+security::oauth2::auth_header(token)
 ```
 
-Do not log or return those results unnecessarily. `AUTH_HEADER` is intended to
+Do not log or return those results unnecessarily. `auth_header` is intended to
 be passed directly to an HTTP client configuration.
 
 ## HTTP and error behavior
