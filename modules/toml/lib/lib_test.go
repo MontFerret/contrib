@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("TOML")); err != nil {
+	if err := RegisterLib(library.Namespace("toml")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,8 +19,8 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"TOML::DECODE",
-		"TOML::ENCODE",
+		"toml::decode",
+		"toml::encode",
 	}
 
 	if funcs.Size() != len(expected) {

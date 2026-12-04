@@ -8,5 +8,5 @@ import (
 // RegisterLib registers the canonical TOML namespace functions in the
 // provided namespace.
 func RegisterLib(ns runtime.Namespace) error {
-	return sdk.RegisterFunctions(ns, sdk.Func("DECODE", Decode), sdk.Func("ENCODE", Encode))
+	return sdk.RegisterFunctions(ns, sdk.Func("decode", Decode), sdk.Func("encode", Encode))
 }

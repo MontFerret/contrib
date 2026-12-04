@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/toml
-namespace: TOML
+namespace: toml
 version: 1.0.0-rc.18
-description: TOML decoding and encoding helpers under TOML for Ferret.
+description: TOML decoding and encoding helpers under toml for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -22,7 +22,7 @@ categories:
   - serialization
 exports:
   namespaces:
-    - name: TOML
+    - name: toml
       functions:
-        - DECODE
-        - ENCODE
+        - decode
+        - encode
