@@ -11,7 +11,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("DB").Namespace("POSTGRES")); err != nil {
+	if err := RegisterLib(library.Namespace("db").Namespace("postgres")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -21,11 +21,11 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"DB::POSTGRES::BEGIN",
-		"DB::POSTGRES::CLOSE",
-		"DB::POSTGRES::COMMIT",
-		"DB::POSTGRES::OPEN",
-		"DB::POSTGRES::ROLLBACK",
+		"db::postgres::begin",
+		"db::postgres::close",
+		"db::postgres::commit",
+		"db::postgres::open",
+		"db::postgres::rollback",
 	}
 
 	if funcs.Size() != len(expected) {

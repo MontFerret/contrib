@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/postgres
-namespace: DB::POSTGRES
+namespace: db::postgres
 version: 1.0.0-rc.13
-description: Postgres database handles under DB::POSTGRES for Ferret.
+description: Postgres database handles under db::postgres for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,10 +23,10 @@ categories:
   - databases
 exports:
   namespaces:
-    - name: DB::POSTGRES
+    - name: db::postgres
       functions:
-        - OPEN
-        - CLOSE
-        - BEGIN
-        - COMMIT
-        - ROLLBACK
+        - open
+        - close
+        - begin
+        - commit
+        - rollback

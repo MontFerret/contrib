@@ -29,7 +29,7 @@ func Open(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 func Close(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	db, ok := arg.(*core.Connection)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::POSTGRES CLOSE failed: expected Postgres database handle")
+		return runtime.None, fmt.Errorf("db::postgres close failed: expected Postgres database handle")
 	}
 
 	if err := db.Close(); err != nil {
@@ -46,7 +46,7 @@ func Close(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 func Begin(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 	db, ok := arg.(*core.Connection)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::POSTGRES BEGIN failed: expected Postgres database handle")
+		return runtime.None, fmt.Errorf("db::postgres begin failed: expected Postgres database handle")
 	}
 
 	return db.Begin(ctx)
@@ -59,7 +59,7 @@ func Begin(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 func Commit(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	tx, ok := arg.(*core.Transaction)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::POSTGRES COMMIT failed: expected Postgres transaction handle")
+		return runtime.None, fmt.Errorf("db::postgres commit failed: expected Postgres transaction handle")
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -76,7 +76,7 @@ func Commit(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 func Rollback(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	tx, ok := arg.(*core.Transaction)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::POSTGRES ROLLBACK failed: expected Postgres transaction handle")
+		return runtime.None, fmt.Errorf("db::postgres rollback failed: expected Postgres transaction handle")
 	}
 
 	if err := tx.Rollback(); err != nil {
