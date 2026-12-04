@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/rest
-namespace: NET::REST
+namespace: net::rest
 version: 1.0.0-rc.15
-description: REST-style HTTP API clients under NET::REST for Ferret.
+description: REST-style HTTP API clients under net::rest for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -24,6 +24,6 @@ categories:
   - web
 exports:
   namespaces:
-    - name: NET::REST
+    - name: net::rest
       functions:
-        - CLIENT
+        - client

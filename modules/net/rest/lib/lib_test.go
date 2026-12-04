@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("NET").Namespace("REST")); err != nil {
+	if err := RegisterLib(library.Namespace("net").Namespace("rest")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,7 +19,7 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"NET::REST::CLIENT",
+		"net::rest::client",
 	}
 
 	if funcs.Size() != len(expected) {

@@ -7,5 +7,5 @@ import (
 
 // RegisterLib registers the REST namespace functions in the provided namespace.
 func RegisterLib(ns runtime.Namespace) error {
-	return sdk.RegisterFunctions(ns, sdk.Func("CLIENT", Client))
+	return sdk.RegisterFunctions(ns, sdk.Func("client", Client))
 }

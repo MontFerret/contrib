@@ -1,0 +1,10 @@
+// Uppercase and mixed-case spellings remain supported alongside canonical lowercase.
+LET upper = NET::REST::CLIENT({ baseUrl: @lab.mock.api, encoding: "json" })
+LET mixed = Net::Rest::Client({ baseUrl: @lab.mock.api, encoding: "json" })
+LET upperCount = QUERY COUNT "/users" IN upper
+LET mixedCount = Query Count "/users" In mixed
+
+T::EQ(upperCount, 5)
+T::EQ(mixedCount, 5)
+
+RETURN NONE

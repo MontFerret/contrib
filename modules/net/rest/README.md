@@ -1,11 +1,11 @@
 # REST
 
-The REST module provides reusable clients for REST-style and endpoint-oriented HTTP APIs under the `NET::REST` namespace.
+The REST module provides reusable clients for REST-style and endpoint-oriented HTTP APIs under the `net::rest` namespace.
 
 Create a client once with a base URL, default headers, encodings, and request behavior. Then query API resources through Ferret `QUERY` expressions.
 
 ```fql
-LET api = NET::REST::CLIENT({
+let api = net::rest::client({
     baseUrl: "https://api.example.com",
     headers: {
         Authorization: "Bearer " + @token
@@ -13,12 +13,12 @@ LET api = NET::REST::CLIENT({
     encoding: "json"
 })
 
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     query: {
         active: true,
         limit: 50
     }
-} OPTIONS {
+} options {
     timeout: 5000
 }
 ```
@@ -30,18 +30,18 @@ The query string identifies the resource path. Request data is passed through `W
 A simple query sends a `GET` request to the given path:
 
 ```fql
-LET api = NET::REST::CLIENT({
+let api = net::rest::client({
     baseUrl: "https://api.example.com",
     encoding: "json"
 })
 
-RETURN QUERY "/users" IN api
+return query "/users" in api
 ```
 
 `WITH` carries request data such as query parameters, request bodies, methods, and per-request headers:
 
 ```fql
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     query: {
         active: true,
         limit: 50
@@ -52,7 +52,7 @@ RETURN QUERY "/users" IN api WITH {
 To send a request body, provide a method and body:
 
 ```fql
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     method: "POST",
     body: {
         name: "Ada",
@@ -64,7 +64,7 @@ RETURN QUERY "/users" IN api WITH {
 Per-request headers can also be provided through `WITH`:
 
 ```fql
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     headers: {
         "X-Request-ID": @requestId
     }
@@ -78,7 +78,7 @@ Request headers are merged with the client’s default headers. Per-request head
 `OPTIONS` controls request execution and response handling:
 
 ```fql
-RETURN QUERY ONE "/users/1" IN api OPTIONS {
+return query one "/users/1" in api options {
     response: "full",
     timeout: 3000,
     responseEncoding: "json"
@@ -90,12 +90,12 @@ Use `WITH` for request data. Use `OPTIONS` for execution behavior.
 For example:
 
 ```fql
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     query: {
         active: true,
         limit: 50
     }
-} OPTIONS {
+} options {
     timeout: 5000
 }
 ```
@@ -109,12 +109,12 @@ If a response body decodes to an array, the array items are returned as query re
 Use `QUERY ONE` when the endpoint represents a single response body:
 
 ```fql
-RETURN QUERY ONE "/users/1" IN api
+return query one "/users/1" in api
 ```
 
 ## Client Configuration
 
-`NET::REST::CLIENT(config)` accepts:
+`net::rest::client(config)` accepts:
 
 | Field | Description |
 | --- | --- |
@@ -141,7 +141,7 @@ Supported encodings are:
 The default response mode is `"body"`.
 
 ```fql
-RETURN QUERY ONE "/users/1" IN api
+return query one "/users/1" in api
 ```
 
 For a JSON response, this returns the decoded response body:
@@ -156,7 +156,7 @@ For a JSON response, this returns the decoded response body:
 Use `response: "full"` to return HTTP response metadata together with the decoded body:
 
 ```fql
-RETURN QUERY ONE "/users/1" IN api OPTIONS {
+return query one "/users/1" in api options {
     response: "full"
 }
 ```
@@ -183,24 +183,24 @@ Full response shape:
 By default, HTTP `4xx` and `5xx` statuses raise runtime errors.
 
 ```fql
-LET api = NET::REST::CLIENT({
+let api = net::rest::client({
     baseUrl: "https://api.example.com",
     encoding: "json"
 })
 
-RETURN QUERY ONE "/users/404" IN api
+return query one "/users/404" in api
 ```
 
 Set `errorMode: "response"` to return failed HTTP responses as structured values:
 
 ```fql
-LET api = NET::REST::CLIENT({
+let api = net::rest::client({
     baseUrl: "https://api.example.com",
     encoding: "json",
     errorMode: "response"
 })
 
-RETURN QUERY ONE "/users/404" IN api OPTIONS {
+return query one "/users/404" in api options {
     response: "full"
 }
 ```
@@ -226,29 +226,29 @@ The returned value has the same full response shape with `ok: false`:
 For simple requests, the query shortcut can be used:
 
 ```fql
-RETURN api[~ "/users"]
+return api[~ "/users"]
 ```
 
 This is equivalent to:
 
 ```fql
-RETURN QUERY "/users" IN api
+return query "/users" in api
 ```
 
 Use the full `QUERY` expression when the request needs `WITH` or `OPTIONS`.
 
 ```fql
-RETURN QUERY "/users" IN api WITH {
+return query "/users" in api with {
     query: {
         active: true
     }
-} OPTIONS {
+} options {
     timeout: 5000
 }
 ```
 
 ## Scope
 
-`NET::REST` is intended for REST-style and endpoint-oriented HTTP APIs.
+`net::rest` is intended for REST-style and endpoint-oriented HTTP APIs.
 
 It is not a low-level HTTP module. Low-level HTTP primitives belong in the standard library under `IO::NET::HTTP`.

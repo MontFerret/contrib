@@ -1,16 +1,16 @@
-LET api = NET::REST::CLIENT({
+let api = net::rest::client({
   baseUrl: @lab.mock.api,
   encoding: "json"
 })
 
-LET response = QUERY ONE "/health" IN api OPTIONS {
+let response = query one "/health" in api options {
   response: "full"
 }
 
-T::TRUE(response.ok)
-T::EQ(response.status, 200)
-T::EQ(response.body.version, "1.0.0")
-T::EQ(response.body.status, "ok")
-T::EQ(response.url, @lab.mock.api + "/health")
+t::true(response.ok)
+t::eq(response.status, 200)
+t::eq(response.body.version, "1.0.0")
+t::eq(response.body.status, "ok")
+t::eq(response.url, @lab.mock.api + "/health")
 
-RETURN NONE
+return none

@@ -18,7 +18,7 @@ type Config struct {
 	Timeout          int64
 }
 
-const clientConfigOwner = "NET::REST::CLIENT config"
+const clientConfigOwner = "net::rest::client config"
 
 func DefaultConfig() Config {
 	return Config{
