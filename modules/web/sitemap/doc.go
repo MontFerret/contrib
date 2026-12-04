@@ -1,2 +1,2 @@
-// Package sitemap contains WEB::SITEMAP helpers and internals.
+// Package sitemap contains web::sitemap helpers and internals.
 package sitemap

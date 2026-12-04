@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/sitemap
-namespace: WEB::SITEMAP
+namespace: web::sitemap
 version: 1.0.0-rc.18
-description: Sitemap discovery helpers under WEB::SITEMAP for Ferret.
+description: Sitemap discovery helpers under web::sitemap for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -25,8 +25,8 @@ categories:
   - web-crawling
 exports:
   namespaces:
-    - name: WEB::SITEMAP
+    - name: web::sitemap
       functions:
-        - FETCH
-        - URLS
-        - STREAM
+        - fetch
+        - urls
+        - stream
