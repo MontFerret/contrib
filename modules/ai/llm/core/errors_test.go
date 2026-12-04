@@ -37,7 +37,7 @@ func TestStableErrorCodes(t *testing.T) {
 }
 
 func TestOperationErrorSanitizesUntypedErrors(t *testing.T) {
-	err := OperationError("GENERATE", errors.New("secret-api-key"))
+	err := OperationError("generate", errors.New("secret-api-key"))
 	requireCode(t, err, ErrProvider)
 
 	if strings.Contains(err.Error(), "secret") {
@@ -46,7 +46,7 @@ func TestOperationErrorSanitizesUntypedErrors(t *testing.T) {
 }
 
 func TestOperationErrorPreservesCancellation(t *testing.T) {
-	err := OperationError("GENERATE", errors.Join(errors.New("transport wrapper"), context.Canceled))
+	err := OperationError("generate", errors.Join(errors.New("transport wrapper"), context.Canceled))
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context cancellation, got %v", err)

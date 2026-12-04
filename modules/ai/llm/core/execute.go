@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
@@ -24,7 +23,7 @@ func Execute(ctx context.Context, target Target, operation OperationRequest) (ru
 
 	value, _, _, err := executeAgainst(ctx, target, operation, nil, "")
 	if err != nil {
-		return runtime.None, OperationError(strings.ToUpper(string(operation.Mode)), err)
+		return runtime.None, OperationError(string(operation.Mode), err)
 	}
 
 	return value, nil

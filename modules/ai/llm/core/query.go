@@ -16,17 +16,17 @@ func ExecuteQuery(ctx context.Context, target Target, query runtime.Query) (runt
 
 	mode := Mode(kind)
 	if _, err := semanticKeys(mode); err != nil {
-		return runtime.None, OperationError("QUERY", err)
+		return runtime.None, OperationError("query", err)
 	}
 
 	semantic, err := DecodeSemanticOptions(ctx, mode, query.Params)
 	if err != nil {
-		return runtime.None, OperationError("QUERY", err)
+		return runtime.None, OperationError("query", err)
 	}
 
 	execution, err := DecodeExecutionOptions(ctx, query.Options)
 	if err != nil {
-		return runtime.None, OperationError("QUERY", err)
+		return runtime.None, OperationError("query", err)
 	}
 
 	value, err := Execute(ctx, target, OperationRequest{
@@ -37,7 +37,7 @@ func ExecuteQuery(ctx context.Context, target Target, query runtime.Query) (runt
 	})
 
 	if err != nil {
-		return runtime.None, OperationError("QUERY", err)
+		return runtime.None, OperationError("query", err)
 	}
 
 	return value, nil
