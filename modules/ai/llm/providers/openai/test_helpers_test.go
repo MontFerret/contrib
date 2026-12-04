@@ -107,7 +107,7 @@ func errorCode(t *testing.T, err error) core.ErrorCode {
 
 	code, ok := core.CodeOf(err)
 	if !ok {
-		t.Fatalf("expected typed AI::LLM error, got %T: %v", err, err)
+		t.Fatalf("expected typed ai::llm error, got %T: %v", err, err)
 	}
 
 	return code

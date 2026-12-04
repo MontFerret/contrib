@@ -9,7 +9,7 @@ import (
 )
 
 type (
-	// ErrorCode identifies a stable AI::LLM failure category.
+	// ErrorCode identifies a stable ai::llm failure category.
 	ErrorCode string
 
 	// Role is the provider-neutral role of a text message.
@@ -18,7 +18,7 @@ type (
 	// ContentType identifies provider-neutral message content.
 	ContentType string
 
-	// Mode identifies an AI::LLM operation.
+	// Mode identifies an ai::llm operation.
 	Mode string
 
 	// Content is provider-neutral message content. Version 1 supports text only.
@@ -129,7 +129,7 @@ type (
 		GenerateStructured(context.Context, StructuredRequest) (Response, error)
 	}
 
-	// Target can execute every v1 AI::LLM operation.
+	// Target can execute every v1 ai::llm operation.
 	Target interface {
 		Generator
 		StructuredGenerator

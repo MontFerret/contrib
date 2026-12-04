@@ -5,7 +5,7 @@ import (
 	"errors"
 )
 
-// CodeOf returns the stable AI::LLM error code, when present.
+// CodeOf returns the stable ai::llm error code, when present.
 func CodeOf(err error) (ErrorCode, bool) {
 	var typed *Error
 	if !errors.As(err, &typed) {

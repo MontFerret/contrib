@@ -59,7 +59,7 @@ func Fork(ctx context.Context, value runtime.Value) (runtime.Value, error) {
 func sessionValue(value runtime.Value) (core.Session, error) {
 	session, ok := value.(core.Session)
 	if !ok {
-		return nil, core.NewError(core.ErrInvalidOptions, "expected an AI::LLM session")
+		return nil, core.NewError(core.ErrInvalidOptions, "expected an ai::llm session")
 	}
 
 	return session, nil

@@ -83,7 +83,7 @@ func executeAgainst(
 
 		return value, response, inputs, nil
 	default:
-		return runtime.None, Response{}, nil, NewError(ErrUnsupportedOperation, "unsupported AI::LLM operation")
+		return runtime.None, Response{}, nil, NewError(ErrUnsupportedOperation, "unsupported ai::llm operation")
 	}
 }
 

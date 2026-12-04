@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/MontFerret/contrib/modules/ai/llm/core"
 	"github.com/MontFerret/ferret/v2"
+	"github.com/MontFerret/ferret/v2/pkg/sdk/sdktest"
 	"github.com/MontFerret/ferret/v2/pkg/source"
 )
 
@@ -36,11 +40,11 @@ func TestModuleAppliesProviderOverridesInOptionOrder(t *testing.T) {
 	})
 
 	output, err := collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		RETURN AI::LLM::GENERATE(model, "hello")
+		return ai::llm::generate(model, "hello")
 	`)))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -81,7 +85,7 @@ func TestModuleInstallsConfiguredRegistryInRunContext(t *testing.T) {
 	})
 
 	runCtx := core.WithRegistry(context.Background(), callerRegistry)
-	if _, err := collectResult(engine.Run(runCtx, source.NewAnonymous("RETURN true"))); err != nil {
+	if _, err := collectResult(engine.Run(runCtx, source.NewAnonymous("return true"))); err != nil {
 		t.Fatalf("unexpected run error: %v", err)
 	}
 	if observed == nil {
@@ -108,11 +112,11 @@ func TestModuleInstallsConfiguredRegistryInRunContext(t *testing.T) {
 
 func TestModuleRunsGenerationFunction(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		RETURN AI::LLM::GENERATE(model, "hello")
+		return ai::llm::generate(model, "hello")
 	`)
 
 	var actual string
@@ -124,13 +128,13 @@ func TestModuleRunsGenerationFunction(t *testing.T) {
 
 func TestModuleRunsPlainAndScalarQueries(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET many = QUERY "query list" IN model
-		LET one = QUERY ONE "query scalar" IN model USING generate
-		RETURN {many: many, one: one}
+		let many = query "query list" in model
+		let one = query one "query scalar" in model using generate
+		return {many: many, one: one}
 	`)
 
 	var actual struct {
@@ -149,11 +153,11 @@ func TestModuleRunsPlainAndScalarQueries(t *testing.T) {
 
 func TestModuleRunsTwoTurnLocalSession(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET session = AI::LLM::SESSION(model, {
+		let session = ai::llm::session(model, {
 			instructions: "Be concise.",
 			context: {
 				mode: "local",
@@ -162,12 +166,12 @@ func TestModuleRunsTwoTurnLocalSession(t *testing.T) {
 				reserveOutputTokens: 4000
 			}
 		})
-		LET first = AI::LLM::CHAT(session, "first turn")
-		LET second = AI::LLM::CHAT(session, "second turn")
-		RETURN {
+		let first = ai::llm::chat(session, "first turn")
+		let second = ai::llm::chat(session, "second turn")
+		return {
 			first: first,
 			second: second,
-			history: AI::LLM::HISTORY(session)
+			history: ai::llm::history(session)
 		}
 	`)
 
@@ -218,11 +222,11 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 	})
 
 	output, err := collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET summary = AI::LLM::SUMMARIZE(model, "long source text", {
+		let summary = ai::llm::summarize(model, "long source text", {
 			style: "concise",
 			maxWords: 25,
 			instructions: "Prefer active voice.",
@@ -230,13 +234,13 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 			maxOutputTokens: 100,
 			timeout: 0
 		})
-		LET session = AI::LLM::SESSION(model, {})
-		LET ignored = AI::LLM::CHAT(session, "first turn")
-		LET reset = AI::LLM::RESET(session)
-		RETURN {
+		let session = ai::llm::session(model, {})
+		let ignored = ai::llm::chat(session, "first turn")
+		let reset = ai::llm::reset(session)
+		return {
 			summary: summary,
 			reset: reset,
-			history: AI::LLM::HISTORY(session)
+			history: ai::llm::history(session)
 		}
 	`)))
 	if err != nil {
@@ -274,11 +278,11 @@ func TestModuleRunsSummarizeAndReset(t *testing.T) {
 
 func TestModuleRunsExtractionAndClassification(t *testing.T) {
 	output := runFQL(t, `
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET extracted = AI::LLM::EXTRACT(model, "Ada scored nine", {
+		let extracted = ai::llm::extract(model, "Ada scored nine", {
 			type: "object",
 			properties: {
 				name: {type: "string"},
@@ -287,12 +291,12 @@ func TestModuleRunsExtractionAndClassification(t *testing.T) {
 			required: ["name", "score"],
 			additionalProperties: false
 		})
-		LET classified = AI::LLM::CLASSIFY(
+		let classified = ai::llm::classify(
 			model,
 			"I was charged twice",
 			["billing", "technical"]
 		)
-		RETURN {extracted: extracted, classified: classified}
+		return {extracted: extracted, classified: classified}
 	`)
 
 	var actual struct {
@@ -334,18 +338,18 @@ func TestModuleClosesEveryExecutionScopedSession(t *testing.T) {
 	})
 
 	_, err = collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET shortcut = AI::LLM::MODEL("openai", {
+		let shortcut = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key",
 			session: true
 		})
-		LET model = AI::LLM::MODEL("openai", {
+		let model = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key"
 		})
-		LET session = AI::LLM::SESSION(model, {})
-		LET fork = AI::LLM::FORK(session)
-		RETURN {
+		let session = ai::llm::session(model, {})
+		let fork = ai::llm::fork(session)
+		return {
 			shortcut: [shortcut],
 			nested: {session: session, fork: fork}
 		}
@@ -362,12 +366,12 @@ func TestModuleClosesEveryExecutionScopedSession(t *testing.T) {
 
 	observed = nil
 	_, err = collectResult(engine.Run(context.Background(), source.NewAnonymous(`
-		LET session = AI::LLM::MODEL("openai", {
+		let session = ai::llm::model("openai", {
 			model: "opaque/model-name",
 			apiKey: "explicit-test-key",
 			session: true
 		})
-		RETURN QUERY COUNT "unsupported" IN session
+		return query count "unsupported" in session
 	`)))
 	if err == nil {
 		t.Fatal("expected unsupported QUERY COUNT error")
@@ -414,4 +418,116 @@ func collectResult(output ferret.Output, err error) (content *ferret.Content, re
 	defer func() { resultErr = errors.Join(resultErr, output.Close()) }()
 
 	return output.Collect(context.Background())
+}
+
+func TestModuleResolvesFunctionNamesCaseInsensitively(t *testing.T) {
+	const query = `
+		let model = ai::llm::model("openai", {
+			model: "opaque/model-name",
+			apiKey: "explicit-test-key"
+		})
+		let session = ai::llm::session(model, {})
+		let first = ai::llm::chat(session, "first turn")
+		let fork = ai::llm::fork(session)
+		let history = ai::llm::history(fork)
+		let reset = ai::llm::reset(session)
+		return {
+			generated: ai::llm::generate(model, "hello"),
+			summary: ai::llm::summarize(model, "long source text"),
+			extracted: ai::llm::extract(model, "Ada scored nine", {
+				type: "object",
+				properties: {
+					name: {type: "string"},
+					score: {type: "integer"}
+				},
+				required: ["name", "score"],
+				additionalProperties: false
+			}),
+			classified: ai::llm::classify(model, "I was charged twice", ["billing", "technical"]),
+			first: first,
+			forkHistory: length(history),
+			reset: reset,
+			afterReset: length(ai::llm::history(session))
+		}
+	`
+
+	canonical := regexp.MustCompile(`ai::llm::[a-z_]+`)
+	spellings := []struct {
+		rewrite func(name string) string
+		name    string
+	}{
+		{
+			name:    "lowercase",
+			rewrite: func(name string) string { return "ai::llm::" + name },
+		},
+		{
+			name:    "UPPERCASE",
+			rewrite: func(name string) string { return "AI::LLM::" + strings.ToUpper(name) },
+		},
+		{
+			name: "Mixed-case",
+			rewrite: func(name string) string {
+				return "Ai::Llm::" + strings.ToUpper(name[:1]) + name[1:]
+			},
+		},
+	}
+
+	var (
+		expected    any
+		expectedRaw []byte
+	)
+
+	for _, spelling := range spellings {
+		harness := sdktest.New(t, ferret.WithModules(New(WithProviderFactory(newFakeProviderFactory()))))
+		script := canonical.ReplaceAllStringFunc(query, func(match string) string {
+			return spelling.rewrite(strings.TrimPrefix(match, "ai::llm::"))
+		})
+
+		output, err := collectResult(harness.Run(context.Background(), script))
+		if err != nil {
+			t.Fatalf("%s: unexpected run error: %v", spelling.name, err)
+		}
+
+		var decoded any
+		decodeOutput(t, output.Data, &decoded)
+
+		if expectedRaw == nil {
+			expected, expectedRaw = decoded, output.Data
+
+			continue
+		}
+
+		if !reflect.DeepEqual(decoded, expected) {
+			t.Fatalf("%s: got %s, want %s", spelling.name, output.Data, expectedRaw)
+		}
+	}
+
+	var actual struct {
+		Classified struct {
+			Label string `json:"label"`
+		} `json:"classified"`
+		Generated string `json:"generated"`
+		Summary   string `json:"summary"`
+		First     string `json:"first"`
+		Extracted struct {
+			Name  string `json:"name"`
+			Score int    `json:"score"`
+		} `json:"extracted"`
+		ForkHistory int  `json:"forkHistory"`
+		AfterReset  int  `json:"afterReset"`
+		Reset       bool `json:"reset"`
+	}
+	decodeOutput(t, expectedRaw, &actual)
+
+	if actual.Generated != "generated response" ||
+		actual.Summary != "generated response" ||
+		actual.Extracted.Name != "Ada" ||
+		actual.Extracted.Score != 9 ||
+		actual.Classified.Label != "billing" ||
+		actual.First != "first answer" ||
+		actual.ForkHistory != 2 ||
+		!actual.Reset ||
+		actual.AfterReset != 0 {
+		t.Fatalf("unexpected case-parity result: %#v", actual)
+	}
 }

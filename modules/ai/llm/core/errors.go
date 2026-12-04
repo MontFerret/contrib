@@ -1,6 +1,6 @@
 package core
 
-// Error is a sanitized AI::LLM error with a stable code.
+// Error is a sanitized ai::llm error with a stable code.
 type Error struct {
 	Code      ErrorCode
 	Message   string
