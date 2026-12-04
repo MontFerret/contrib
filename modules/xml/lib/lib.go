@@ -9,12 +9,12 @@ import (
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("ROOT", Root),
-		sdk.Func("TEXT", Text),
-		sdk.Func("CHILDREN", Children),
-		sdk.Func("ATTR", Attr),
-		sdk.Func("DECODE", Decode),
-		sdk.Func("DECODE_STREAM", DecodeStream),
-		sdk.Func("ENCODE", Encode),
+		sdk.Func("root", Root),
+		sdk.Func("text", Text),
+		sdk.Func("children", Children),
+		sdk.Func("attr", Attr),
+		sdk.Func("decode", Decode),
+		sdk.Func("decode_stream", DecodeStream),
+		sdk.Func("encode", Encode),
 	)
 }

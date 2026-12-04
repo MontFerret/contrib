@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("XML")); err != nil {
+	if err := RegisterLib(library.Namespace("xml")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,13 +19,13 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"XML::ATTR",
-		"XML::CHILDREN",
-		"XML::DECODE",
-		"XML::DECODE_STREAM",
-		"XML::ENCODE",
-		"XML::ROOT",
-		"XML::TEXT",
+		"xml::attr",
+		"xml::children",
+		"xml::decode",
+		"xml::decode_stream",
+		"xml::encode",
+		"xml::root",
+		"xml::text",
 	}
 
 	if funcs.Size() != len(expected) {
