@@ -9,10 +9,10 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	lib := runtime.NewLibrary()
-	if err := RegisterLib(lib.Namespace("CSV")); err != nil {
+	if err := RegisterLib(lib.Namespace("csv")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
-	if err := RegisterLib(lib.Namespace("CSV")); err == nil {
+	if err := RegisterLib(lib.Namespace("csv")); err == nil {
 		t.Fatal("expected duplicate registration error")
 	}
 
@@ -22,11 +22,11 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"CSV::DECODE",
-		"CSV::DECODE_ROWS",
-		"CSV::DECODE_STREAM",
-		"CSV::DECODE_ROWS_STREAM",
-		"CSV::ENCODE",
+		"csv::decode",
+		"csv::decode_rows",
+		"csv::decode_stream",
+		"csv::decode_rows_stream",
+		"csv::encode",
 	}
 
 	if funcs.Size() != len(expected) {
