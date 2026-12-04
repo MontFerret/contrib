@@ -1,14 +1,14 @@
-# DB::SQLITE Module
+# db::sqlite Module
 
-`github.com/MontFerret/contrib/modules/db/sqlite` registers SQLite lifecycle helpers under the `DB::SQLITE` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/db/sqlite` registers SQLite lifecycle helpers under the `db::sqlite` namespace for Ferret hosts.
 
 The namespace exposes only lifecycle functions:
 
-- `DB::SQLITE::OPEN`
-- `DB::SQLITE::CLOSE`
-- `DB::SQLITE::BEGIN`
-- `DB::SQLITE::COMMIT`
-- `DB::SQLITE::ROLLBACK`
+- `db::sqlite::open`
+- `db::sqlite::close`
+- `db::sqlite::begin`
+- `db::sqlite::commit`
+- `db::sqlite::rollback`
 
 Database and transaction handles are opaque host values that support:
 
@@ -59,26 +59,26 @@ if err != nil {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `DB::SQLITE::OPEN` | `OPEN(options)` | SQLite DB handle | Opens a private memory DB, file DB, or caller-supplied SQLite URI. |
-| `DB::SQLITE::CLOSE` | `CLOSE(db)` | `Boolean` | Closes a DB handle. Repeated close is idempotent. |
-| `DB::SQLITE::BEGIN` | `BEGIN(db)` | SQLite transaction handle | Starts an explicit transaction. |
-| `DB::SQLITE::COMMIT` | `COMMIT(tx)` | `Boolean` | Commits a transaction and finishes the handle. |
-| `DB::SQLITE::ROLLBACK` | `ROLLBACK(tx)` | `Boolean` | Rolls back a transaction and finishes the handle. |
+| `db::sqlite::open` | `open(options)` | SQLite DB handle | Opens a private memory DB, file DB, or caller-supplied SQLite URI. |
+| `db::sqlite::close` | `close(db)` | `Boolean` | Closes a DB handle. Repeated close is idempotent. |
+| `db::sqlite::begin` | `begin(db)` | SQLite transaction handle | Starts an explicit transaction. |
+| `db::sqlite::commit` | `commit(tx)` | `Boolean` | Commits a transaction and finishes the handle. |
+| `db::sqlite::rollback` | `rollback(tx)` | `Boolean` | Rolls back a transaction and finishes the handle. |
 
 ## Opening Databases
 
 Exactly one of `memory`, `path`, or `uri` must be provided.
 
 ```fql
-LET db = DB::SQLITE::OPEN({ memory: true })
+let db = db::sqlite::open({ memory: true })
 ```
 
 ```fql
-LET db = DB::SQLITE::OPEN({ path: "./data.db" })
+let db = db::sqlite::open({ path: "./data.db" })
 ```
 
 ```fql
-LET db = DB::SQLITE::OPEN({
+let db = db::sqlite::open({
   uri: "file:example?mode=memory&cache=shared"
 })
 ```
@@ -94,20 +94,20 @@ When the module is registered with `WithMemoryOnly()`, `OPEN` accepts `memory: t
 Use `QUERY` when SQL returns rows.
 
 ```fql
-LET rows = QUERY `
+let rows = query `
   SELECT id, name
   FROM users
-` IN db USING sql
+` in db using sql
 ```
 
 Parameterized queries use SQLite `?` placeholders:
 
 ```fql
-LET rows = QUERY `
+let rows = query `
   SELECT id, name
   FROM users
   WHERE id = ?
-` IN db USING sql WITH {
+` in db using sql with {
   params: [1]
 }
 ```
@@ -119,14 +119,14 @@ LET rows = QUERY `
 Use `QUERY ONE ... USING sql_exec` when SQL should execute as a command and return execution metadata. The `sql_exec` dialect always uses SQLite's exec path and does not scan rows, even if the SQL includes `RETURNING`.
 
 ```fql
-LET result = QUERY ONE `
+let result = query one `
   INSERT INTO users(name)
   VALUES (?)
-` IN db USING sql_exec WITH {
+` in db using sql_exec with {
   params: ["Ada"]
 }
 
-RETURN result
+return result
 ```
 
 Result shape:
@@ -145,44 +145,44 @@ The base `QUERY` form returns the same metadata object in a single-item array. `
 ## Example
 
 ```fql
-USE DB::SQLITE AS sqlite
+use db::sqlite as sqlite
 
-LET db = sqlite::OPEN({ memory: true })
+let db = sqlite::open({ memory: true })
 
-LET create = QUERY ONE `
+let create = query one `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL
   )
-` IN db USING sql_exec
+` in db using sql_exec
 
-LET insert = QUERY ONE `
+let insert = query one `
   INSERT INTO users(name)
   VALUES (?)
-` IN db USING sql_exec WITH {
+` in db using sql_exec with {
   params: ["Ada"]
 }
 
-RETURN QUERY `
+return query `
   SELECT id, name
   FROM users
-` IN db USING sql
+` in db using sql
 ```
 
 ## Transactions
 
 ```fql
-LET db = DB::SQLITE::OPEN({ memory: true })
-LET tx = DB::SQLITE::BEGIN(db)
+let db = db::sqlite::open({ memory: true })
+let tx = db::sqlite::begin(db)
 
-LET insert = QUERY ONE `
+let insert = query one `
   INSERT INTO users(name)
   VALUES (?)
-` IN tx USING sql_exec WITH {
+` in tx using sql_exec with {
   params: ["Ada"]
 }
 
-DB::SQLITE::COMMIT(tx)
+db::sqlite::commit(tx)
 ```
 
 Active transactions roll back during cleanup if they are not committed or rolled back explicitly. Using a finished transaction returns a runtime error.
@@ -194,4 +194,4 @@ Active transactions roll back during cleanup if they are not committed or rolled
 - SQLite integer, float, string, boolean, and blob driver values map to Ferret `Int`, `Float`, `String`, `Boolean`, and `Binary`.
 - SQLite has no dedicated boolean storage class; integer results are returned as `Int` and are not guessed as booleans.
 - Handles are opaque host resources and serialize as debug strings such as `<db.sqlite.connection>`.
-- Errors include `DB::SQLITE`, the operation, and the underlying SQLite or validation cause.
+- Errors include `db::sqlite`, the operation, and the underlying SQLite or validation cause.

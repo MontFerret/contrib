@@ -1,2 +1,2 @@
-// Package lib exposes DB::SQLITE namespace functions.
+// Package lib exposes db::sqlite namespace functions.
 package lib

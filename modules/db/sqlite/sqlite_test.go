@@ -28,8 +28,8 @@ func TestDefaultModuleAllowsFileDB(t *testing.T) {
 
 	path := t.TempDir() + "/ferret.db"
 	_, err := runFQL(t, New(), fmt.Sprintf(`
-		LET db = DB::SQLITE::OPEN({ path: %q })
-		RETURN DB::SQLITE::CLOSE(db)
+		let db = db::sqlite::open({ path: %q })
+		return db::sqlite::close(db)
 	`, path))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -41,8 +41,8 @@ func TestMemoryOnlyModuleRejectsFileDB(t *testing.T) {
 
 	path := t.TempDir() + "/ferret.db"
 	_, err := runFQL(t, New(WithMemoryOnly()), fmt.Sprintf(`
-		LET db = DB::SQLITE::OPEN({ path: %q })
-		RETURN DB::SQLITE::CLOSE(db)
+		let db = db::sqlite::open({ path: %q })
+		return db::sqlite::close(db)
 	`, path))
 	if err == nil {
 		t.Fatal("expected file-backed open to fail")
@@ -56,8 +56,8 @@ func TestMemoryOnlyModuleAllowsMemoryDB(t *testing.T) {
 	t.Parallel()
 
 	_, err := runFQL(t, New(WithMemoryOnly()), `
-		LET db = DB::SQLITE::OPEN({ memory: true })
-		RETURN DB::SQLITE::CLOSE(db)
+		let db = db::sqlite::open({ memory: true })
+		return db::sqlite::close(db)
 	`)
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
