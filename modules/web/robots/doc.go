@@ -1,2 +1,2 @@
-// Package robots contains WEB::ROBOTS helpers and internals.
+// Package robots contains web::robots helpers and internals.
 package robots

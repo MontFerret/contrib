@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/robots
-namespace: WEB::ROBOTS
+namespace: web::robots
 version: 1.0.0-rc.18
-description: Robots.txt parsing and policy helpers under WEB::ROBOTS for Ferret.
+description: Robots.txt parsing and policy helpers under web::robots for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,9 +23,9 @@ categories:
   - web-crawling
 exports:
   namespaces:
-    - name: WEB::ROBOTS
+    - name: web::robots
       functions:
-        - PARSE
-        - ALLOWS
-        - MATCH
-        - SITEMAPS
+        - parse
+        - allows
+        - match
+        - sitemaps
