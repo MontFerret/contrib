@@ -1,14 +1,14 @@
-# DB::POSTGRES Module
+# db::postgres Module
 
-`github.com/MontFerret/contrib/modules/db/postgres` registers Postgres lifecycle helpers under the `DB::POSTGRES` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/db/postgres` registers Postgres lifecycle helpers under the `db::postgres` namespace for Ferret hosts.
 
 The namespace exposes only lifecycle functions:
 
-- `DB::POSTGRES::OPEN`
-- `DB::POSTGRES::CLOSE`
-- `DB::POSTGRES::BEGIN`
-- `DB::POSTGRES::COMMIT`
-- `DB::POSTGRES::ROLLBACK`
+- `db::postgres::open`
+- `db::postgres::close`
+- `db::postgres::begin`
+- `db::postgres::commit`
+- `db::postgres::rollback`
 
 Database and transaction handles are opaque host values that support:
 
@@ -48,11 +48,11 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `DB::POSTGRES::OPEN` | `OPEN(options)` | Postgres DB handle | Opens a database from a connection URI or structured connection fields. |
-| `DB::POSTGRES::CLOSE` | `CLOSE(db)` | `Boolean` | Closes a DB handle. Repeated close is idempotent. |
-| `DB::POSTGRES::BEGIN` | `BEGIN(db)` | Postgres transaction handle | Starts an explicit transaction. |
-| `DB::POSTGRES::COMMIT` | `COMMIT(tx)` | `Boolean` | Commits a transaction and finishes the handle. |
-| `DB::POSTGRES::ROLLBACK` | `ROLLBACK(tx)` | `Boolean` | Rolls back a transaction and finishes the handle. |
+| `db::postgres::open` | `open(options)` | Postgres DB handle | Opens a database from a connection URI or structured connection fields. |
+| `db::postgres::close` | `close(db)` | `Boolean` | Closes a DB handle. Repeated close is idempotent. |
+| `db::postgres::begin` | `begin(db)` | Postgres transaction handle | Starts an explicit transaction. |
+| `db::postgres::commit` | `commit(tx)` | `Boolean` | Commits a transaction and finishes the handle. |
+| `db::postgres::rollback` | `rollback(tx)` | `Boolean` | Rolls back a transaction and finishes the handle. |
 
 ## Opening Databases
 
@@ -61,7 +61,7 @@ Exactly one connection source must be provided.
 Use `uri` for a Postgres URL or pgx-compatible connection string:
 
 ```fql
-LET db = DB::POSTGRES::OPEN({
+let db = db::postgres::open({
   uri: "postgres://ferret:secret@localhost:5432/ferret?sslmode=disable"
 })
 ```
@@ -69,7 +69,7 @@ LET db = DB::POSTGRES::OPEN({
 Or use structured fields:
 
 ```fql
-LET db = DB::POSTGRES::OPEN({
+let db = db::postgres::open({
   host: "localhost",
   port: 5432,
   database: "ferret",
@@ -86,20 +86,20 @@ For structured options, `host`, `database`, and `user` are required. `port` defa
 Use `QUERY` when SQL returns rows.
 
 ```fql
-LET rows = QUERY `
+let rows = query `
   SELECT id, name
   FROM users
-` IN db USING sql
+` in db using sql
 ```
 
 Parameterized queries use Postgres `$1`, `$2`, and later placeholders:
 
 ```fql
-LET rows = QUERY `
+let rows = query `
   SELECT id, name
   FROM users
   WHERE id = $1
-` IN db USING sql WITH {
+` in db using sql with {
   params: [1]
 }
 ```
@@ -111,15 +111,15 @@ LET rows = QUERY `
 Use `QUERY ONE ... USING sql_exec` when SQL should execute as a command and return execution metadata. The `sql_exec` dialect always uses Postgres' exec path and does not scan rows, even if the SQL includes `RETURNING`.
 
 ```fql
-LET result = QUERY ONE `
+let result = query one `
   UPDATE users
   SET name = $1
   WHERE id = $2
-` IN db USING sql_exec WITH {
+` in db using sql_exec with {
   params: ["Ada", 1]
 }
 
-RETURN result
+return result
 ```
 
 Result shape:
@@ -134,11 +134,11 @@ Result shape:
 Postgres does not expose a portable `LastInsertId` through `database/sql`, so `lastInsertId` is always `NONE`. Use `RETURNING` with `USING sql` when generated values are needed:
 
 ```fql
-LET rows = QUERY `
+let rows = query `
   INSERT INTO users(name)
   VALUES ($1)
   RETURNING id
-` IN db USING sql WITH {
+` in db using sql with {
   params: ["Ada"]
 }
 ```
@@ -148,44 +148,44 @@ The base `QUERY` form returns the same metadata object in a single-item array. `
 ## Example
 
 ```fql
-USE DB::POSTGRES AS postgres
+use db::postgres as postgres
 
-LET db = postgres::OPEN({
+let db = postgres::open({
   uri: "postgres://ferret:secret@localhost:5432/ferret?sslmode=disable"
 })
 
-LET create = QUERY ONE `
+let create = query one `
   CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL
   )
-` IN db USING sql_exec
+` in db using sql_exec
 
-LET inserted = QUERY ONE `
+let inserted = query one `
   INSERT INTO users(name)
   VALUES ($1)
   RETURNING id, name
-` IN db USING sql WITH {
+` in db using sql with {
   params: ["Ada"]
 }
 
-RETURN inserted
+return inserted
 ```
 
 ## Transactions
 
 ```fql
-LET db = DB::POSTGRES::OPEN({ uri: "postgres://ferret:secret@localhost:5432/ferret?sslmode=disable" })
-LET tx = DB::POSTGRES::BEGIN(db)
+let db = db::postgres::open({ uri: "postgres://ferret:secret@localhost:5432/ferret?sslmode=disable" })
+let tx = db::postgres::begin(db)
 
-LET insert = QUERY ONE `
+let insert = query one `
   INSERT INTO users(name)
   VALUES ($1)
-` IN tx USING sql_exec WITH {
+` in tx using sql_exec with {
   params: ["Ada"]
 }
 
-DB::POSTGRES::COMMIT(tx)
+db::postgres::commit(tx)
 ```
 
 Active transactions roll back during cleanup if they are not committed or rolled back explicitly. Using a finished transaction returns a runtime error.
@@ -208,4 +208,4 @@ GitHub Actions runs the same live test path with a Postgres service container in
 - Postgres integer, float, string, boolean, binary, and timestamp driver values map to Ferret `Int`, `Float`, `String`, `Boolean`, `Binary`, and `DateTime`.
 - Ferret `DateTime` values can be used as query parameters.
 - Handles are opaque host resources and serialize as debug strings such as `<db.postgres.connection>`.
-- Errors include `DB::POSTGRES`, the operation, and the underlying Postgres or validation cause.
+- Errors include `db::postgres`, the operation, and the underlying Postgres or validation cause.

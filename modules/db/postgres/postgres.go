@@ -6,10 +6,10 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the DB::POSTGRES module, which registers lifecycle helpers for
+// New returns the db::postgres module, which registers lifecycle helpers for
 // Postgres database handles on a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("db/postgres", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("DB").Namespace("POSTGRES"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("db").Namespace("postgres"))
 	})
 }
