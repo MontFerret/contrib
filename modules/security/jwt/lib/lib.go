@@ -6,15 +6,15 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib registers SECURITY::JWT namespace functions.
+// RegisterLib registers security::jwt namespace functions.
 func RegisterLib(ns runtime.Namespace, cfg core.Config) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("INSPECT", inspectWithConfig(cfg)),
-		sdk.Func("VERIFY", verifyWithConfig(cfg)),
-		sdk.Func("SIGN", signWithConfig(cfg)),
-		sdk.Func("HMAC_KEY", HMACKey),
-		sdk.Func("PUBLIC_KEY", PublicKey),
-		sdk.Func("PRIVATE_KEY", PrivateKey),
+		sdk.Func("inspect", inspectWithConfig(cfg)),
+		sdk.Func("verify", verifyWithConfig(cfg)),
+		sdk.Func("sign", signWithConfig(cfg)),
+		sdk.Func("hmac_key", HMACKey),
+		sdk.Func("public_key", PublicKey),
+		sdk.Func("private_key", PrivateKey),
 	)
 }

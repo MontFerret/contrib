@@ -24,7 +24,7 @@ func TestError(t *testing.T) {
 func TestOperationError(t *testing.T) {
 	err := errors.New("fail")
 	opErr := OperationError("SIGN", err)
-	if opErr.Error() != "SECURITY::JWT SIGN failed: fail" {
+	if opErr.Error() != "security::jwt sign failed: fail" {
 		t.Errorf("OperationError() = %v", opErr.Error())
 	}
 

@@ -6,14 +6,14 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the SECURITY::JWT module, which registers JWT helpers on a Ferret host during bootstrap.
+// New returns the security::jwt module, which registers JWT helpers on a Ferret host during bootstrap.
 func New(opts ...Option) module.Module {
 	o := newOptions(opts)
 	config := o.coreConfig()
 
 	return sdk.NewModule("security/jwt", func(bootstrap module.Bootstrap) error {
 		return lib.RegisterLib(
-			bootstrap.Host().Library().Namespace("SECURITY").Namespace("JWT"),
+			bootstrap.Host().Library().Namespace("security").Namespace("jwt"),
 			config,
 		)
 	})
