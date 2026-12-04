@@ -1,11 +1,11 @@
 # TOML Module
 
-`github.com/MontFerret/contrib/modules/toml` registers TOML helpers under the canonical `TOML` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/toml` registers TOML helpers under the canonical `toml` namespace for Ferret hosts.
 
 The module exposes these canonical functions:
 
-- `TOML::DECODE`
-- `TOML::ENCODE`
+- `toml::decode`
+- `toml::encode`
 
 ## Install
 
@@ -45,8 +45,8 @@ func main() {
 
 | Function | Signature                        | Returns | Notes |
 | --- |----------------------------------| --- | --- |
-| `TOML::DECODE` | `TOML::DECODE(input[, options])` | `Object` | Decodes a whole TOML document from string or binary input. |
-| `TOML::ENCODE` | `TOML::ENCODE(value[, options])` | `String` | Encodes a Ferret object into TOML text. |
+| `toml::decode` | `toml::decode(input[, options])` | `Object` | Decodes a whole TOML document from string or binary input. |
+| `toml::encode` | `toml::encode(value[, options])` | `String` | Encodes a Ferret object into TOML text. |
 
 ## Decode Options
 
@@ -89,7 +89,7 @@ Default:
 ### Decode
 
 ```fql
-RETURN TOML::DECODE("
+return toml::decode("
 title = \"Ferret\"
 
 [server]
@@ -101,7 +101,7 @@ port = 8080
 ### Encode
 
 ```fql
-RETURN TOML::ENCODE({
+return toml::encode({
   title: "Ferret",
   server: {
     host: "localhost",
@@ -112,12 +112,12 @@ RETURN TOML::ENCODE({
 
 ## Behavior Notes
 
-- `TOML::DECODE` accepts both string and binary TOML input.
+- `toml::decode` accepts both string and binary TOML input.
 - The top-level TOML document always decodes to an object.
 - `datetime: "string"` returns TOML timestamps as canonical strings.
 - `datetime: "native"` returns Ferret `DateTime` values and preserves TOML local datetime/date/time flavor using the underlying location name.
 - `strict: false` is reserved for a future relaxed mode and currently returns an explicit error.
-- `TOML::ENCODE` requires the top-level value to be an object or map.
+- `toml::encode` requires the top-level value to be an object or map.
 - Arrays of objects encode as arrays of tables when they appear as direct object fields.
 - Values without a TOML representation, such as `None`, binary data, iterators, and host-only values, return an explicit error.
 - Output formatting is implementation-defined apart from valid TOML syntax and the optional `sortKeys` behavior.
