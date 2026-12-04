@@ -51,12 +51,12 @@ func TestModuleRunsHTTPClientFromFQL(t *testing.T) {
 	)
 
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET api = NET::REST::CLIENT({
+		let api = net::rest::client({
 			baseUrl: @baseUrl,
 			encoding: "json"
 		})
-		LET res = QUERY ONE "/health" IN api USING http
-		RETURN res.version == "1.0.0"
+		let res = query one "/health" in api using http
+		return res.version == "1.0.0"
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -94,15 +94,15 @@ func TestModuleRunsQueryModifiersFromFQL(t *testing.T) {
 	)
 
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET api = NET::REST::CLIENT({
+		let api = net::rest::client({
 			baseUrl: @baseUrl,
 			encoding: "json"
 		})
-		LET users = QUERY "/users" IN api
-		LET first = QUERY ONE "/users" IN api USING http
-		LET count = QUERY COUNT "/users" IN api
-		LET exists = QUERY EXISTS "/users" IN api
-		RETURN users[0].name == "Ada" AND first.id == 1 AND count == 2 AND exists
+		let users = query "/users" in api
+		let first = query one "/users" in api using http
+		let count = query count "/users" in api
+		let exists = query exists "/users" in api
+		return users[0].name == "Ada" and first.id == 1 and count == 2 and exists
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -136,11 +136,11 @@ func TestModuleHonorsFerretHTTPPolicy(t *testing.T) {
 	)
 
 	_, err = collectResult(harness.Run(context.Background(), `
-		LET api = NET::REST::CLIENT({
+		let api = net::rest::client({
 			baseUrl: @baseUrl,
 			encoding: "json"
 		})
-		RETURN QUERY ONE "/health" IN api
+		return query one "/health" in api
 	`))
 	if err == nil {
 		t.Fatal("expected HTTP policy error")

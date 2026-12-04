@@ -86,7 +86,7 @@ func TestDecodeClientConfigErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected missing base URL error")
 	}
-	if !strings.Contains(err.Error(), "NET::REST::CLIENT config.baseUrl is required") {
+	if !strings.Contains(err.Error(), "net::rest::client config.baseUrl is required") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -97,7 +97,7 @@ func TestDecodeClientConfigErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected unsupported encoding error")
 	}
-	if !strings.Contains(err.Error(), `NET::REST::CLIENT config.encoding: unsupported encoding "xml"`) {
+	if !strings.Contains(err.Error(), `net::rest::client config.encoding: unsupported encoding "xml"`) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
