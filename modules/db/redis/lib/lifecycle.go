@@ -28,7 +28,7 @@ func Open(ctx context.Context, arg runtime.Value) (runtime.Value, error) {
 func Close(_ context.Context, arg runtime.Value) (runtime.Value, error) {
 	connection, ok := arg.(*core.Connection)
 	if !ok {
-		return runtime.None, fmt.Errorf("DB::REDIS CLOSE failed: expected Redis connection handle")
+		return runtime.None, fmt.Errorf("db::redis close failed: expected Redis connection handle")
 	}
 
 	if err := connection.Close(); err != nil {

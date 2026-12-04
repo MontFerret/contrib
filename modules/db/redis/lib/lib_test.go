@@ -11,7 +11,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("DB").Namespace("REDIS")); err != nil {
+	if err := RegisterLib(library.Namespace("db").Namespace("redis")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -21,8 +21,8 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"DB::REDIS::CLOSE",
-		"DB::REDIS::OPEN",
+		"db::redis::close",
+		"db::redis::open",
 	}
 	actual := functions.List()
 	slices.Sort(actual)

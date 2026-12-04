@@ -3,20 +3,21 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 var errConnectionClosed = errors.New("redis connection has been closed")
 
-// OperationError wraps an error with the DB::REDIS operation context.
+// OperationError wraps an error with the db::redis operation context.
 func OperationError(operation string, err error) error {
 	if err == nil {
 		return nil
 	}
 
-	return fmt.Errorf("DB::REDIS %s failed: %w", operation, err)
+	return fmt.Errorf("db::redis %s failed: %w", strings.ToLower(operation), err)
 }
 
-// OperationErrorf formats a DB::REDIS operation error.
+// OperationErrorf formats a db::redis operation error.
 func OperationErrorf(operation, format string, args ...any) error {
-	return fmt.Errorf("DB::REDIS %s failed: %s", operation, fmt.Sprintf(format, args...))
+	return fmt.Errorf("db::redis %s failed: %s", strings.ToLower(operation), fmt.Sprintf(format, args...))
 }

@@ -27,17 +27,17 @@ func TestNewSmoke(t *testing.T) {
 func TestOpenValidationThroughFerret(t *testing.T) {
 	t.Parallel()
 
-	_, err := runFQL(t, `RETURN DB::REDIS::OPEN({})`)
+	_, err := runFQL(t, `return db::redis::open({})`)
 	assertErrorContains(t, err, "url is required")
 
-	_, err = runFQL(t, `RETURN DB::REDIS::OPEN({ url: "unix:///tmp/redis.sock" })`)
+	_, err = runFQL(t, `return db::redis::open({ url: "unix:///tmp/redis.sock" })`)
 	assertErrorContains(t, err, "unsupported Redis URL scheme")
 }
 
 func TestCloseRejectsWrongHandleThroughFerret(t *testing.T) {
 	t.Parallel()
 
-	_, err := runFQL(t, `RETURN DB::REDIS::CLOSE("invalid")`)
+	_, err := runFQL(t, `return db::redis::close("invalid")`)
 	assertErrorContains(t, err, "expected Redis connection handle")
 }
 
@@ -60,8 +60,8 @@ func TestIntegrationRedisThroughFerret(t *testing.T) {
 
 	t.Cleanup(func() {
 		_, _ = runFQL(t, `
-			LET redis = DB::REDIS::OPEN({ url: @redisURL })
-			LET deleted = QUERY ONE "DEL $keys..." IN redis USING redis_exec WITH {
+			let redis = db::redis::open({ url: @redisURL })
+			let deleted = query one "DEL $keys..." in redis using redis_exec with {
 				keys: [
 					@sessionKey,
 					@profileKey,
@@ -74,7 +74,7 @@ func TestIntegrationRedisThroughFerret(t *testing.T) {
 					@quotedKey
 				]
 			}
-			RETURN DB::REDIS::CLOSE(redis)
+			return db::redis::close(redis)
 		`,
 			ferret.WithRuntimeParam("redisURL", runtime.NewString(redisURL)),
 			ferret.WithRuntimeParam("sessionKey", runtime.NewString(sessionKey)),
@@ -90,72 +90,72 @@ func TestIntegrationRedisThroughFerret(t *testing.T) {
 	})
 
 	output, err := runFQL(t, `
-		LET redis = DB::REDIS::OPEN({ url: @redisURL })
-		LET set = QUERY ONE "SET session:$id $value EX $ttl NX" IN redis USING redis_exec WITH {
+		let redis = db::redis::open({ url: @redisURL })
+		let set = query one "SET session:$id $value EX $ttl NX" in redis using redis_exec with {
 			id: @id,
 			value: "hello world",
 			ttl: 60
 		}
-		LET blockedSet = QUERY ONE "SET session:$id $value EX $ttl NX" IN redis USING redis_exec WITH {
+		let blockedSet = query one "SET session:$id $value EX $ttl NX" in redis using redis_exec with {
 			id: @id,
 			value: "Other",
 			ttl: 60
 		}
-		LET value = QUERY ONE "GET session:$id" IN redis USING redis WITH {
+		let value = query one "GET session:$id" in redis using redis with {
 			id: @id
 		}
-		LET hset = QUERY ONE "HSET profile:$id name $name age $age score $score active $active" IN redis USING redis_exec WITH {
+		let hset = query one "HSET profile:$id name $name age $age score $score active $active" in redis using redis_exec with {
 			id: @id,
 			name: "Tim",
 			age: 42,
 			score: 1.5,
 			active: true
 		}
-		LET profile = QUERY ONE "HGETALL profile:$id" IN redis USING redis WITH {
+		let profile = query one "HGETALL profile:$id" in redis using redis with {
 			id: @id
 		}
-		LET mset = QUERY ONE "MSET $pairs..." IN redis USING redis_exec WITH {
+		let mset = query one "MSET $pairs..." in redis using redis_exec with {
 			pairs: [@mgetFirstKey, "first", @mgetSecondKey, "second"]
 		}
-		LET mget = QUERY "MGET $keys..." IN redis USING redis WITH {
+		let mget = query "MGET $keys..." in redis using redis with {
 			keys: [@mgetFirstKey, @mgetSecondKey]
 		}
-		LET quotedSet = QUERY ONE 'SET $key "hello quoted world"' IN redis USING redis_exec WITH {
+		let quotedSet = query one 'SET $key "hello quoted world"' in redis using redis_exec with {
 			key: @quotedKey
 		}
-		LET quotedValue = QUERY ONE "GET $key" IN redis USING redis WITH {
+		let quotedValue = query one "GET $key" in redis using redis with {
 			key: @quotedKey
 		}
-		LET sadd = QUERY ONE "SADD roles:$id $roles..." IN redis USING redis_exec WITH {
+		let sadd = query one "SADD roles:$id $roles..." in redis using redis_exec with {
 			id: @id,
 			roles: ["admin", "editor"]
 		}
-		LET roleCount = QUERY ONE "SCARD roles:$id" IN redis USING redis WITH {
+		let roleCount = query one "SCARD roles:$id" in redis using redis with {
 			id: @id
 		}
-		LET pushed = QUERY ONE "RPUSH $key $items..." IN redis USING redis_exec WITH {
+		let pushed = query one "RPUSH $key $items..." in redis using redis_exec with {
 			key: @listKey,
 			items: ["first", "second", "third"]
 		}
-		LET items = QUERY "LRANGE $key $start $stop" IN redis USING redis WITH {
+		let items = query "LRANGE $key $start $stop" in redis using redis with {
 			key: @listKey,
 			start: 0,
 			stop: -1
 		}
-		LET firstIncrement = QUERY ONE "INCR $key" IN redis USING redis_exec WITH {
+		let firstIncrement = query one "INCR $key" in redis using redis_exec with {
 			key: @counterKey
 		}
-		LET secondIncrement = QUERY ONE "INCR $key" IN redis USING redis_exec WITH {
+		let secondIncrement = query one "INCR $key" in redis using redis_exec with {
 			key: @counterKey
 		}
-		LET missing = QUERY ONE "GET missing:$id" IN redis USING redis WITH {
+		let missing = query one "GET missing:$id" in redis using redis with {
 			id: @id
 		}
-		LET deleted = QUERY ONE "DEL $key" IN redis USING redis_exec WITH {
+		let deleted = query one "DEL $key" in redis using redis_exec with {
 			key: @counterKey
 		}
-		LET closed = DB::REDIS::CLOSE(redis)
-		RETURN {
+		let closed = db::redis::close(redis)
+		return {
 			set,
 			blockedSet,
 			value,
@@ -190,8 +190,8 @@ func TestIntegrationRedisThroughFerret(t *testing.T) {
 	assertIntegrationOutput(t, output)
 
 	_, err = runFQL(t, `
-		LET redis = DB::REDIS::OPEN({ url: @redisURL })
-		RETURN QUERY ONE "SET session:$id blocked" IN redis USING redis WITH {
+		let redis = db::redis::open({ url: @redisURL })
+		return query one "SET session:$id blocked" in redis using redis with {
 			id: @id
 		}
 	`,
@@ -201,23 +201,23 @@ func TestIntegrationRedisThroughFerret(t *testing.T) {
 	assertErrorContains(t, err, "is not marked read-only; use redis_exec")
 
 	_, err = runFQL(t, `
-		LET redis = DB::REDIS::OPEN({ url: @redisURL })
-		RETURN QUERY ONE "GET" IN redis USING redis
+		let redis = db::redis::open({ url: @redisURL })
+		return query one "GET" in redis using redis
 	`, ferret.WithRuntimeParam("redisURL", runtime.NewString(redisURL)))
 	assertErrorContains(t, err, "wrong number of arguments")
 
 	_, err = runFQL(t, `
-		LET redis = DB::REDIS::OPEN({ url: @redisURL })
-		RETURN QUERY ONE "FERRET_UNKNOWN_COMMAND" IN redis USING redis_exec
+		let redis = db::redis::open({ url: @redisURL })
+		return query one "FERRET_UNKNOWN_COMMAND" in redis using redis_exec
 	`, ferret.WithRuntimeParam("redisURL", runtime.NewString(redisURL)))
 	assertErrorContains(t, err, "unknown command")
 
 	_, err = runFQL(t, `
-		LET redis = DB::REDIS::OPEN({ url: @redisURL })
-		RETURN QUERY ONE "BLPOP $key $seconds" IN redis USING redis_exec WITH {
+		let redis = db::redis::open({ url: @redisURL })
+		return query one "BLPOP $key $seconds" in redis using redis_exec with {
 			key: @missingKey,
 			seconds: 1
-		} OPTIONS {
+		} options {
 			timeout: "10ms"
 		}
 	`,

@@ -1,6 +1,6 @@
-# DB::REDIS
+# db::redis
 
-The Redis module provides reusable Redis connection handles under `DB::REDIS`. Redis commands use Ferret's generic `QUERY` syntax: the query string contains the complete Redis command template and `WITH` supplies named values.
+The Redis module provides reusable Redis connection handles under `db::redis`. Redis commands use Ferret's generic `QUERY` syntax: the query string contains the complete Redis command template and `WITH` supplies named values.
 
 Templates compile directly into ordered arguments for go-redis. Bound values are never interpolated into one string and split again, so a value such as `"Tim Voronov"` remains one Redis argument.
 
@@ -9,11 +9,11 @@ Templates compile directly into ordered arguments for go-redis. Bound values are
 Open a connection with a standard `redis://` or TLS-enabled `rediss://` URL:
 
 ```fql
-LET redis = DB::REDIS::OPEN({
+let redis = db::redis::open({
     url: "redis://localhost:6379/0"
 })
 
-RETURN DB::REDIS::CLOSE(redis)
+return db::redis::close(redis)
 ```
 
 URLs can include username/password authentication, a database number, and go-redis query options. RESP3 is the default; use `?protocol=2` or `?protocol=3` to select a protocol explicitly.
@@ -25,10 +25,10 @@ URLs can include username/password authentication, a database number, and go-red
 Use `$name` for a case-sensitive named binding:
 
 ```fql
-LET profile = QUERY ONE "HGETALL user:$id"
-    IN redis
-    USING redis
-    WITH {
+let profile = query one "HGETALL user:$id"
+    in redis
+    using redis
+    with {
         id: 42
     }
 ```
@@ -36,10 +36,10 @@ LET profile = QUERY ONE "HGETALL user:$id"
 A standalone placeholder preserves its Ferret scalar as a structured Redis argument. Embedded placeholders compose one argument:
 
 ```fql
-LET value = QUERY ONE "GET tenant:$tenant:user:$id"
-    IN redis
-    USING redis
-    WITH {
+let value = query one "GET tenant:$tenant:user:$id"
+    in redis
+    using redis
+    with {
         tenant: "acme",
         id: 42
     }
@@ -50,7 +50,7 @@ This sends `GET` and `tenant:acme:user:42` as two arguments. String, Int, Float,
 `WITH` may be omitted when the template has no placeholders:
 
 ```fql
-LET pong = QUERY ONE "PING" IN redis USING redis_exec
+let pong = query one "PING" in redis using redis_exec
 ```
 
 Missing bindings fail before Redis execution. Extra bindings are allowed and ignored.
@@ -60,10 +60,10 @@ Missing bindings fail before Redis execution. Extra bindings are allowed and ign
 Use `$name...` when an array or other Ferret list should become multiple Redis arguments:
 
 ```fql
-LET users = QUERY "MGET $keys..."
-    IN redis
-    USING redis
-    WITH {
+let users = query "MGET $keys..."
+    in redis
+    using redis
+    with {
         keys: ["user:1", "user:2", "user:3"]
     }
 ```
@@ -73,10 +73,10 @@ An empty list contributes zero arguments. Multiple spread placeholders are expan
 Set members use the same expansion:
 
 ```fql
-LET added = QUERY ONE "SADD roles:$id $roles..."
-    IN redis
-    USING redis_exec
-    WITH {
+let added = query one "SADD roles:$id $roles..."
+    in redis
+    using redis_exec
+    with {
         id: 42,
         roles: ["admin", "editor"]
     }
@@ -87,10 +87,10 @@ LET added = QUERY ONE "SADD roles:$id $roles..."
 Use `redis` only for commands the connected server marks as read-only:
 
 ```fql
-LET leaders = QUERY "ZRANGE scores $start $stop WITHSCORES"
-    IN redis
-    USING redis
-    WITH {
+let leaders = query "ZRANGE scores $start $stop WITHSCORES"
+    in redis
+    using redis
+    with {
         start: 0,
         stop: 9
     }
@@ -101,10 +101,10 @@ The first `redis` query lazily loads and caches the server's `COMMAND` metadata.
 Use `redis_exec` for mutations or when a compatible server denies command metadata access:
 
 ```fql
-LET result = QUERY ONE "SET session:$id $value EX $ttl NX"
-    IN redis
-    USING redis_exec
-    WITH {
+let result = query one "SET session:$id $value EX $ttl NX"
+    in redis
+    using redis_exec
+    with {
         id: sessionId,
         value: token,
         ttl: 300
@@ -116,10 +116,10 @@ Redis modifiers and subcommands remain literal parts of the query template. Ther
 Hash writes remain generic:
 
 ```fql
-LET added = QUERY ONE "HSET user:$id name $name active $active"
-    IN redis
-    USING redis_exec
-    WITH {
+let added = query one "HSET user:$id name $name active $active"
+    in redis
+    using redis_exec
+    with {
         id: 42,
         name: "Tim",
         active: true
@@ -129,10 +129,10 @@ LET added = QUERY ONE "HSET user:$id name $name active $active"
 Finite Stream commands also work through the same request/response path:
 
 ```fql
-LET eventID = QUERY ONE "XADD events:$tenant * type $type payload $payload"
-    IN redis
-    USING redis_exec
-    WITH {
+let eventID = query one "XADD events:$tenant * type $type payload $payload"
+    in redis
+    using redis_exec
+    with {
         tenant: "acme",
         type: "created",
         payload: data
@@ -144,9 +144,9 @@ LET eventID = QUERY ONE "XADD events:$tenant * type $type payload $payload"
 Unquoted ASCII whitespace separates Redis arguments. Single- or double-quoted Redis literals preserve whitespace and may be empty. Because the Ferret query expression is itself a string, use an outer single-quoted FQL string when the Redis template needs double quotes:
 
 ```fql
-LET result = QUERY ONE 'SET greeting "hello world"'
-    IN redis
-    USING redis_exec
+let result = query one 'SET greeting "hello world"'
+    in redis
+    using redis_exec
 ```
 
 Double-quoted Redis literals support `\"`, `\\`, `\$`, `\n`, `\r`, `\t`, `\b`, `\a`, and `\xHH`. Single-quoted Redis literals support `\'`, `\\`, and `\$`. Quotes must wrap the complete Redis argument; malformed quotes and escapes fail before execution.
@@ -156,10 +156,10 @@ Placeholders remain active inside quoted literals. Quoting controls argument bou
 Only `$` followed by an ASCII identifier starts a binding. Bare `$`, `$.path`, and `$[0]` remain literal, which keeps RedisJSON paths natural:
 
 ```fql
-LET document = QUERY ONE "JSON.GET document:$id $.profile"
-    IN redis
-    USING redis
-    WITH {
+let document = query one "JSON.GET document:$id $.profile"
+    in redis
+    using redis
+    with {
         id: 42
     }
 ```
@@ -171,13 +171,13 @@ Use `\$name` in the Redis template when an identifier-shaped dollar token must r
 Generic execution controls stay in Ferret's `OPTIONS` clause:
 
 ```fql
-LET value = QUERY ONE "GET user:$id"
-    IN redis
-    USING redis
-    WITH {
+let value = query one "GET user:$id"
+    in redis
+    using redis
+    with {
         id: 42
     }
-    OPTIONS {
+    options {
         timeout: "2s"
     }
 ```
