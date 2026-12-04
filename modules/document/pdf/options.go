@@ -6,7 +6,7 @@ type options struct {
 	openOptions core.OpenOptions
 }
 
-// Option configures DOCUMENT::PDF module registration.
+// Option configures document::pdf module registration.
 type Option func(*options)
 
 func newOptions(opts []Option) options {

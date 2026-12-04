@@ -10,7 +10,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("DOCUMENT").Namespace("PDF")); err != nil {
+	if err := RegisterLib(library.Namespace("document").Namespace("pdf")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -20,7 +20,7 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"DOCUMENT::PDF::OPEN",
+		"document::pdf::open",
 	}
 
 	if funcs.Size() != len(expected) {
@@ -42,13 +42,13 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	removed := []string{
-		"DOCUMENT::PDF::BLOCKS",
-		"DOCUMENT::PDF::CLOSE",
-		"DOCUMENT::PDF::PAGE",
-		"DOCUMENT::PDF::PAGES",
-		"DOCUMENT::PDF::PAGE_COUNT",
-		"DOCUMENT::PDF::PAGE_INFO",
-		"DOCUMENT::PDF::TEXT",
+		"document::pdf::blocks",
+		"document::pdf::close",
+		"document::pdf::page",
+		"document::pdf::pages",
+		"document::pdf::page_count",
+		"document::pdf::page_info",
+		"document::pdf::text",
 	}
 	for _, removedName := range removed {
 		if slices.Contains(names, removedName) {

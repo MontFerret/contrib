@@ -38,17 +38,17 @@ func TestModuleRunsPDFWorkflowFromFQL(t *testing.T) {
 		ferret.WithRuntimeParam("path", runtime.NewString(path)),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET document = DOCUMENT::PDF::OPEN(@path)
-		LET pages = document.pages
-		LET first = pages[0]
-		LET second = pages[1]
-		LET result = {
+		let document = document::pdf::open(@path)
+		let pages = document.pages
+		let first = pages[0]
+		let second = pages[1]
+		let result = {
 			count: document.pageCount,
-			length: LENGTH(pages),
+			length: length(pages),
 			firstText: first.text,
 			combinedText: (
-				FOR page IN pages
-					RETURN page.text
+				for page in pages
+					return page.text
 			),
 			firstInfo: {
 				number: first.number,
@@ -66,7 +66,7 @@ func TestModuleRunsPDFWorkflowFromFQL(t *testing.T) {
 			unknownDocument: document.missing,
 			unknownPage: first.missing
 		}
-		RETURN result
+		return result
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -127,16 +127,16 @@ func TestModuleReportsCapabilityErrorsFromFQL(t *testing.T) {
 		ferret.WithRuntimeParam("path", runtime.NewString(path)),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET document = DOCUMENT::PDF::OPEN(@path)
-		LET openErr = DOCUMENT::PDF::OPEN(1) ON ERROR RETURN "open"
-		LET missingDocument = document.missing
-		LET missingPage = document.pages[0].missing
-		LET outOfRange = document.pages[99]
+		let document = document::pdf::open(@path)
+		let openErr = document::pdf::open(1) on error return "open"
+		let missingDocument = document.missing
+		let missingPage = document.pages[0].missing
+		let outOfRange = document.pages[99]
 
-		RETURN openErr == "open"
-			AND missingDocument == NONE
-			AND missingPage == NONE
-			AND outOfRange == NONE
+		return openErr == "open"
+			and missingDocument == none
+			and missingPage == none
+			and outOfRange == none
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)

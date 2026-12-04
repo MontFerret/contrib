@@ -6,7 +6,7 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib registers the DOCUMENT::PDF namespace functions in the provided
+// RegisterLib registers the document::pdf namespace functions in the provided
 // namespace.
 func RegisterLib(ns runtime.Namespace, options ...core.OpenOptions) error {
 	openOptions := core.DefaultOpenOptions()
@@ -14,5 +14,5 @@ func RegisterLib(ns runtime.Namespace, options ...core.OpenOptions) error {
 		openOptions = options[0]
 	}
 
-	return sdk.RegisterFunctions(ns, sdk.Func("OPEN", openWithOptions(openOptions)))
+	return sdk.RegisterFunctions(ns, sdk.Func("open", openWithOptions(openOptions)))
 }
