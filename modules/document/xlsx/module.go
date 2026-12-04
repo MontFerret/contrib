@@ -6,10 +6,10 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the DOCUMENT::XLSX module, which registers Excel workbook helpers
+// New returns the document::xlsx module, which registers Excel workbook helpers
 // on a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("document/xlsx", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("DOCUMENT").Namespace("XLSX"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("document").Namespace("xlsx"))
 	})
 }

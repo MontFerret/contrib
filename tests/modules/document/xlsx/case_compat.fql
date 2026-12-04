@@ -1,0 +1,18 @@
+// Legacy UPPERCASE and Mixed_Case spellings resolve to the canonical
+// lowercase document::xlsx functions.
+LET workbook = DOCUMENT::XLSX::CREATE()
+LET sheet = Document::Xlsx::Sheet(workbook, "Sheet1")
+
+DOCUMENT::XLSX::WRITE_RANGE(sheet, "A1", [["Name"], ["Alice"]])
+Document::Xlsx::Append(sheet, [["Bob"]])
+Document::XLSX::Add_Sheet(workbook, "Extra")
+
+LET names = DOCUMENT::XLSX::SHEETS(workbook)
+LET rows = Document::Xlsx::Range(sheet, "A1:A3")
+LET first = DOCUMENT::xlsx::GET(sheet, "A2")
+
+T::EQ(names, ["Sheet1", "Extra"])
+T::EQ(rows, [["Name"], ["Alice"], ["Bob"]])
+T::EQ(first, "Alice")
+
+RETURN Document::Xlsx::Close(workbook)

@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/xlsx
-namespace: DOCUMENT::XLSX
+namespace: document::xlsx
 version: 1.0.0-rc.12
-description: Excel-compatible XLSX workbook handles under DOCUMENT::XLSX for Ferret.
+description: Excel-compatible XLSX workbook handles under document::xlsx for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -24,19 +24,19 @@ categories:
   - files
 exports:
   namespaces:
-    - name: DOCUMENT::XLSX
+    - name: document::xlsx
       functions:
-        - CREATE
-        - OPEN
-        - SHEETS
-        - SAVE
-        - CLOSE
-        - SHEET
-        - ADD_SHEET
-        - DELETE_SHEET
-        - GET
-        - RANGE
-        - APPEND
-        - SAVE_AS
-        - SET
-        - WRITE_RANGE
+        - create
+        - open
+        - sheets
+        - save
+        - close
+        - sheet
+        - add_sheet
+        - delete_sheet
+        - get
+        - range
+        - append
+        - save_as
+        - set
+        - write_range

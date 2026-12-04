@@ -1,2 +1,2 @@
-// Package xlsx registers the DOCUMENT::XLSX Ferret module.
+// Package xlsx registers the document::xlsx Ferret module.
 package xlsx

@@ -28,32 +28,32 @@ func TestModuleRunsWorkbookWorkflowFromFQL(t *testing.T) {
 	harness := sdktest.New(t, ferret.WithModules(New()))
 
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET workbook = DOCUMENT::XLSX::CREATE()
-		LET source = DOCUMENT::XLSX::SHEET(workbook, "Sheet1")
+		let workbook = document::xlsx::create()
+		let source = document::xlsx::sheet(workbook, "Sheet1")
 
-		DOCUMENT::XLSX::WRITE_RANGE(source, "A1:C4", [
+		document::xlsx::write_range(source, "A1:C4", [
 			["Name", "Active", "Score"],
 			["Alice", true, 92],
 			["Bob", false, 81],
-			[NONE, NONE, NONE]
+			[none, none, none]
 		])
 
-		LET rows = QUERY "A1:C4" IN source WITH {
+		let rows = query "A1:C4" in source with {
 			headers: true,
 			trimEmptyRows: true
 		}
-		LET first = QUERY ONE "A2:C3" IN source
-		LET count = QUERY COUNT "A2:C3" IN source
-		LET exists = QUERY EXISTS "A2:C3" IN source
+		let first = query one "A2:C3" in source
+		let count = query count "A2:C3" in source
+		let exists = query exists "A2:C3" in source
 
-		RETURN rows[0].Name == "Alice"
-			AND rows[0].Active == true
-			AND rows[0].Score == 92
-			AND source[~ "A2:C3"][1][0] == "Bob"
-			AND first[0] == "Alice"
-			AND count == 2
-			AND exists
-			AND DOCUMENT::XLSX::CLOSE(workbook)
+		return rows[0].Name == "Alice"
+			and rows[0].Active == true
+			and rows[0].Score == 92
+			and source[~ "A2:C3"][1][0] == "Bob"
+			and first[0] == "Alice"
+			and count == 2
+			and exists
+			and document::xlsx::close(workbook)
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -79,20 +79,20 @@ func TestModuleSavesAndReopensWorkbookFromFQL(t *testing.T) {
 		ferret.WithRuntimeParam("path", runtime.NewString(path)),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET workbook = DOCUMENT::XLSX::CREATE()
-		LET sheet = DOCUMENT::XLSX::SHEET(workbook, "Sheet1")
-		DOCUMENT::XLSX::SET(sheet, "A1", "Saved")
-		DOCUMENT::XLSX::SAVE_AS(workbook, @path)
-		DOCUMENT::XLSX::SET(sheet, "A2", "Again")
-		DOCUMENT::XLSX::SAVE(workbook)
-		DOCUMENT::XLSX::CLOSE(workbook)
+		let workbook = document::xlsx::create()
+		let sheet = document::xlsx::sheet(workbook, "Sheet1")
+		document::xlsx::set(sheet, "A1", "Saved")
+		document::xlsx::save_as(workbook, @path)
+		document::xlsx::set(sheet, "A2", "Again")
+		document::xlsx::save(workbook)
+		document::xlsx::close(workbook)
 
-		LET reopened = DOCUMENT::XLSX::OPEN(@path)
-		LET reopenedSheet = DOCUMENT::XLSX::SHEET(reopened, "Sheet1")
-		LET ok = DOCUMENT::XLSX::GET(reopenedSheet, "A1") == "Saved"
-			AND DOCUMENT::XLSX::GET(reopenedSheet, "A2") == "Again"
-		DOCUMENT::XLSX::CLOSE(reopened)
-		RETURN ok
+		let reopened = document::xlsx::open(@path)
+		let reopenedSheet = document::xlsx::sheet(reopened, "Sheet1")
+		let ok = document::xlsx::get(reopenedSheet, "A1") == "Saved"
+			and document::xlsx::get(reopenedSheet, "A2") == "Again"
+		document::xlsx::close(reopened)
+		return ok
 	`))
 	if err != nil {
 		t.Fatalf("unexpected run error: %v", err)
@@ -117,9 +117,9 @@ func TestModuleSaveAsHonorsReadOnlyFSFromFQL(t *testing.T) {
 	)
 
 	_, err := collectResult(harness.Run(context.Background(), `
-		LET workbook = DOCUMENT::XLSX::CREATE()
-		DOCUMENT::XLSX::SAVE_AS(workbook, "blocked.xlsx")
-		RETURN true
+		let workbook = document::xlsx::create()
+		document::xlsx::save_as(workbook, "blocked.xlsx")
+		return true
 	`))
 	if err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("expected read-only filesystem error, got %v", err)
