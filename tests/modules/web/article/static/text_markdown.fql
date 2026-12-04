@@ -1,22 +1,22 @@
-LET url = @lab.static.static + "/article.html"
-LET doc = DOCUMENT(url)
-LET text = WEB::ARTICLE::TEXT(doc)
-LET markdown = WEB::ARTICLE::MARKDOWN(doc)
+let url = @lab.static.static + "/article.html"
+let doc = document(url)
+let text = web::article::text(doc)
+let markdown = web::article::markdown(doc)
 
-T::NOT::NONE(text)
-T::NOT::NONE(markdown)
+t::not::none(text)
+t::not::none(markdown)
 
-T::NOT::EQ(REGEX_REPLACE(text, "same runtime path that users call from FQL queries", ""), text)
-T::NOT::EQ(REGEX_REPLACE(markdown, "same runtime path that users call from FQL queries", ""), markdown)
-T::NOT::EQ(REGEX_REPLACE(markdown, "/story-link", ""), markdown)
-T::NOT::EQ(REGEX_REPLACE(markdown, "/assets/article-inline.jpg", ""), markdown)
+t::not::eq(regex_replace(text, "same runtime path that users call from FQL queries", ""), text)
+t::not::eq(regex_replace(markdown, "same runtime path that users call from FQL queries", ""), markdown)
+t::not::eq(regex_replace(markdown, "/story-link", ""), markdown)
+t::not::eq(regex_replace(markdown, "/assets/article-inline.jpg", ""), markdown)
 
-T::EQ(REGEX_REPLACE(text, "Share this story", ""), text)
-T::EQ(REGEX_REPLACE(text, "Related story that should not appear", ""), text)
-T::EQ(REGEX_REPLACE(text, "Comment thread should not appear", ""), text)
-T::EQ(REGEX_REPLACE(markdown, "javascript:", ""), markdown)
-T::EQ(REGEX_REPLACE(markdown, "onclick", ""), markdown)
-T::EQ(REGEX_REPLACE(markdown, "onerror", ""), markdown)
-T::EQ(REGEX_REPLACE(markdown, "data:text/html", ""), markdown)
+t::eq(regex_replace(text, "Share this story", ""), text)
+t::eq(regex_replace(text, "Related story that should not appear", ""), text)
+t::eq(regex_replace(text, "Comment thread should not appear", ""), text)
+t::eq(regex_replace(markdown, "javascript:", ""), markdown)
+t::eq(regex_replace(markdown, "onclick", ""), markdown)
+t::eq(regex_replace(markdown, "onerror", ""), markdown)
+t::eq(regex_replace(markdown, "data:text/html", ""), markdown)
 
-RETURN NONE
+return none

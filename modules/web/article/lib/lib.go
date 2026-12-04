@@ -5,12 +5,12 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib registers the WEB::ARTICLE namespace functions.
+// RegisterLib registers the web::article namespace functions.
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("EXTRACT", Extract),
-		sdk.Func("TEXT", Text),
-		sdk.Func("MARKDOWN", Markdown),
+		sdk.Func("extract", Extract),
+		sdk.Func("text", Text),
+		sdk.Func("markdown", Markdown),
 	)
 }

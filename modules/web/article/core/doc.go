@@ -1,2 +1,2 @@
-// Package core implements WEB::ARTICLE extraction heuristics.
+// Package core implements web::article extraction heuristics.
 package core
