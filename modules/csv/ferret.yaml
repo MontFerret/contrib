@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/csv
-namespace: CSV
+namespace: csv
 version: 1.0.0-rc.20
-description: CSV decoding, encoding, and streaming helpers under CSV for Ferret.
+description: CSV decoding, encoding, and streaming helpers under csv for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,10 +23,10 @@ categories:
   - serialization
 exports:
   namespaces:
-    - name: CSV
+    - name: csv
       functions:
-        - DECODE
-        - DECODE_ROWS
-        - DECODE_STREAM
-        - DECODE_ROWS_STREAM
-        - ENCODE
+        - decode
+        - decode_rows
+        - decode_stream
+        - decode_rows_stream
+        - encode
