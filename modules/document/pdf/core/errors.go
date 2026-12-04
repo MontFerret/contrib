@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 var (
@@ -10,14 +11,14 @@ var (
 	errInvalidPage    = errors.New("page is not available")
 )
 
-// OperationError wraps an implementation error with a DOCUMENT::PDF operation
+// OperationError wraps an implementation error with a document::pdf operation
 // label suitable for Ferret callers.
 func OperationError(operation string, err error) error {
 	if err == nil {
 		return nil
 	}
 
-	return fmt.Errorf("DOCUMENT::PDF %s failed: %w", operation, err)
+	return fmt.Errorf("document::pdf %s failed: %w", strings.ToLower(operation), err)
 }
 
 // OperationErrorf formats and wraps an operation error.

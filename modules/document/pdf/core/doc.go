@@ -1,3 +1,3 @@
-// Package core contains the DOCUMENT::PDF implementation and hides the
+// Package core contains the document::pdf implementation and hides the
 // underlying PDF parsing library from Ferret-facing code.
 package core

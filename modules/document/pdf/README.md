@@ -1,8 +1,8 @@
-# DOCUMENT::PDF Module
+# document::pdf Module
 
-`github.com/MontFerret/contrib/modules/document/pdf` registers read-only PDF helpers under the `DOCUMENT::PDF` namespace.
+`github.com/MontFerret/contrib/modules/document/pdf` registers read-only PDF helpers under the `document::pdf` namespace.
 
-The module opens PDFs through Ferret's filesystem abstraction, exposes lazy document and page handles, extracts best-effort text, reports basic page dimensions, and returns low-level positioned text fragments. `DOCUMENT::PDF::OPEN` is the only namespace function; document and page data are read through host-value properties.
+The module opens PDFs through Ferret's filesystem abstraction, exposes lazy document and page handles, extracts best-effort text, reports basic page dimensions, and returns low-level positioned text fragments. `document::pdf::open` is the only namespace function; document and page data are read through host-value properties.
 
 The implementation uses `github.com/ledongthuc/pdf` internally, but that dependency is hidden behind module-owned core types so the public FQL API can remain stable if the parser is replaced later.
 
@@ -38,7 +38,7 @@ func main() {
 }
 ```
 
-`DOCUMENT::PDF::OPEN` uses Ferret's filesystem from the execution context. Configure `ferret.WithFSRoot` in the host application and use paths relative to that root. The module does not open unrestricted host paths directly.
+`document::pdf::open` uses Ferret's filesystem from the execution context. Configure `ferret.WithFSRoot` in the host application and use paths relative to that root. The module does not open unrestricted host paths directly.
 
 When the filesystem source cannot provide random access, the module buffers the PDF in memory and passes a `bytes.Reader` to the parser. The default buffer limit is 64 MiB and can be configured at registration time:
 
@@ -50,7 +50,7 @@ ferret.WithModules(pdfmodule.New(pdfmodule.WithMaxBufferSize(128 * 1024 * 1024))
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `DOCUMENT::PDF::OPEN` | `OPEN(path)` | Document handle | Opens an existing PDF through Ferret's filesystem. |
+| `document::pdf::open` | `open(path)` | Document handle | Opens an existing PDF through Ferret's filesystem. |
 
 | Document property | Returns | Notes |
 | --- | --- | --- |
@@ -75,18 +75,18 @@ ferret.WithModules(pdfmodule.New(pdfmodule.WithMaxBufferSize(128 * 1024 * 1024))
 ## Examples
 
 ```fql
-LET document = DOCUMENT::PDF::OPEN("./report.pdf")
-RETURN {
+let document = document::pdf::open("./report.pdf")
+return {
   pageCount: document.pageCount,
   firstText: document.pages[0].text
 }
 ```
 
 ```fql
-LET document = DOCUMENT::PDF::OPEN("./report.pdf")
-RETURN (
-  FOR page IN document.pages
-    RETURN {
+let document = document::pdf::open("./report.pdf")
+return (
+  for page in document.pages
+    return {
       number: page.number,
       width: page.width,
       height: page.height,
@@ -98,9 +98,9 @@ RETURN (
 ```
 
 ```fql
-LET document = DOCUMENT::PDF::OPEN("./report.pdf")
-RETURN {
-  count: LENGTH(document.pages),
+let document = document::pdf::open("./report.pdf")
+return {
+  count: length(document.pages),
   firstBlocks: document.pages[0].blocks,
   outOfRange: document.pages[999]
 }
