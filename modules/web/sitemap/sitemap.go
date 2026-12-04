@@ -6,10 +6,10 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the WEB::SITEMAP module, which registers the WEB::SITEMAP
+// New returns the web::sitemap module, which registers the web::sitemap
 // namespace functions on a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("web/sitemap", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("WEB").Namespace("SITEMAP"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("web").Namespace("sitemap"))
 	})
 }

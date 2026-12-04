@@ -5,12 +5,12 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib registers the WEB::SITEMAP namespace functions.
+// RegisterLib registers the web::sitemap namespace functions.
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("FETCH", Fetch),
-		sdk.Func("URLS", URLs),
-		sdk.Func("STREAM", Stream),
+		sdk.Func("fetch", Fetch),
+		sdk.Func("urls", URLs),
+		sdk.Func("stream", Stream),
 	)
 }
