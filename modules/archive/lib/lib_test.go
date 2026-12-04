@@ -13,7 +13,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("ARCHIVE")); err != nil {
+	if err := RegisterLib(library.Namespace("archive")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -23,9 +23,9 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"ARCHIVE::EXTRACT",
-		"ARCHIVE::LIST",
-		"ARCHIVE::READ",
+		"archive::extract",
+		"archive::list",
+		"archive::read",
 	}
 	actual := functions.List()
 	slices.Sort(actual)

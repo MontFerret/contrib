@@ -9,8 +9,8 @@ import (
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("LIST", List),
-		sdk.Func("READ", Read),
-		sdk.Func("EXTRACT", Extract),
+		sdk.Func("list", List),
+		sdk.Func("read", Read),
+		sdk.Func("extract", Extract),
 	)
 }

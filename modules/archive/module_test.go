@@ -152,19 +152,19 @@ func TestModuleListReadAndExtractZIPFromFQL(t *testing.T) {
 		ferret.WithRuntimeParam("source", runtime.NewString("release.zip")),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET entries = ARCHIVE::LIST(@source)
-		LET text = ARCHIVE::READ(@source, "docs/readme.txt", { as: "string" })
-		LET binary = ARCHIVE::READ(@source, "docs/readme.txt")
-		LET missing = ARCHIVE::READ(@source, "missing.txt", { missing: "none" })
-		LET extracted = ARCHIVE::EXTRACT(@source, "dist", {
+		let entries = archive::list(@source)
+		let text = archive::read(@source, "docs/readme.txt", { as: "string" })
+		let binary = archive::read(@source, "docs/readme.txt")
+		let missing = archive::read(@source, "missing.txt", { missing: "none" })
+		let extracted = archive::extract(@source, "dist", {
 			include: ["docs", "docs/*", "current"],
 			links: "skip"
 		})
-		RETURN {
+		return {
 			entries: entries,
 			text: text,
-			binaryType: TYPENAME(binary),
-			binaryText: TO_STRING(binary),
+			binaryType: typename(binary),
+			binaryText: to_string(binary),
 			missing: missing,
 			extracted: extracted
 		}
@@ -256,11 +256,11 @@ func TestModuleReadsTARGZByContentDetection(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET entry = FIRST(ARCHIVE::LIST("payload.bin"))
-		RETURN {
+		let entry = first(archive::list("payload.bin"))
+		return {
 			format: entry.format,
 			compressed: entry.compressedSize,
-			value: ARCHIVE::READ("payload.bin", "manifest.json", { as: "string" })
+			value: archive::read("payload.bin", "manifest.json", { as: "string" })
 		}
 	`))
 	if err != nil {
@@ -294,7 +294,7 @@ func TestModuleRejectsUnsafeEntryBeforeWriting(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("unsafe.zip", "dist")
+		return archive::extract("unsafe.zip", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "unsafe archive entry path") {
 		t.Fatalf("expected unsafe path error, got %v", err)
@@ -324,7 +324,7 @@ func TestModuleRejectsDestinationSymlink(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("release.zip", "dist")
+		return archive::extract("release.zip", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Fatalf("expected destination symlink error, got %v", err)
@@ -345,7 +345,7 @@ func TestModuleRejectsConfiguredEntryLimit(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::READ("large.zip", "large.txt")
+		return archive::read("large.zip", "large.txt")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "exceeding the limit") {
 		t.Fatalf("expected limit error, got %v", err)
@@ -363,7 +363,7 @@ func TestModuleRejectsUnknownOptions(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::LIST("release.zip", { unknown: true })
+		return archive::list("release.zip", { unknown: true })
 	`))
 	if err == nil {
 		t.Fatalf("expected unknown option error, got %v", err)
@@ -375,7 +375,7 @@ func TestModuleReportsMissingFilesystem(t *testing.T) {
 
 	harness := sdktest.New(t, ferret.WithModules(New()))
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::LIST("release.zip")
+		return archive::list("release.zip")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "root is not configured") {
 		t.Fatalf("expected disabled filesystem error, got %v", err)
@@ -394,7 +394,7 @@ func TestModuleHonorsReadOnlyFilesystem(t *testing.T) {
 		ferret.WithFSReadOnly(),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("release.zip", "dist")
+		return archive::extract("release.zip", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("expected read-only error, got %v", err)
@@ -422,7 +422,7 @@ func TestModuleExtractionFiltersAndOverwrite(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("site.tar", "dist", {
+		return archive::extract("site.tar", "dist", {
 			overwrite: true,
 			include: ["public/*"],
 			exclude: ["public/*.map"]
@@ -465,7 +465,7 @@ func TestModuleExtractionRejectsExistingFileWithoutOverwrite(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("release.zip", "dist")
+		return archive::extract("release.zip", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("expected existing destination error, got %v", err)
@@ -491,7 +491,7 @@ func TestModuleExtractionWithNoEligibleEntriesDoesNotCreateDestination(t *testin
 		ferret.WithFSRoot(root),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("release.zip", "dist", { include: ["assets/*"] })
+		return archive::extract("release.zip", "dist", { include: ["assets/*"] })
 	`))
 	if err != nil {
 		t.Fatalf("extract with no eligible entries: %v", err)
@@ -518,7 +518,7 @@ func TestModuleLinkErrorPreflightsBeforeWriting(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("links.tar", "dist", { links: "error" })
+		return archive::extract("links.tar", "dist", { links: "error" })
 	`))
 	if err == nil || !strings.Contains(err.Error(), "links are disabled") {
 		t.Fatalf("expected link policy error, got %v", err)
@@ -542,7 +542,7 @@ func TestModuleRejectsSpecialTAREntryBeforeWriting(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("special.tar", "dist")
+		return archive::extract("special.tar", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "unsupported special file type") {
 		t.Fatalf("expected special entry error, got %v", err)
@@ -563,7 +563,7 @@ func TestModuleCreateDirsFalseRequiresDestination(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("release.zip", "missing", { createDirs: false })
+		return archive::extract("release.zip", "missing", { createDirs: false })
 	`))
 	if err == nil || !strings.Contains(err.Error(), "does not exist") {
 		t.Fatalf("expected missing directory error, got %v", err)
@@ -586,7 +586,7 @@ func TestModuleRejectsDuplicateExtractionPath(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	_, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::EXTRACT("duplicate.zip", "dist")
+		return archive::extract("duplicate.zip", "dist")
 	`))
 	if err == nil || !strings.Contains(err.Error(), "duplicate extraction path") {
 		t.Fatalf("expected duplicate path error, got %v", err)
@@ -610,7 +610,7 @@ func TestModuleReadUsesFirstRegularDuplicate(t *testing.T) {
 		ferret.WithFSRoot(root),
 	)
 	output, err := collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::READ("duplicate.zip", "same.txt", { as: "string" })
+		return archive::read("duplicate.zip", "same.txt", { as: "string" })
 	`))
 	if err != nil {
 		t.Fatalf("read duplicate: %v", err)
@@ -625,7 +625,7 @@ func TestModuleReadUsesFirstRegularDuplicate(t *testing.T) {
 	}
 
 	_, err = collectResult(harness.Run(context.Background(), `
-		RETURN ARCHIVE::READ("duplicate.zip", "only-link")
+		return archive::read("duplicate.zip", "only-link")
 	`))
 	if err == nil {
 		t.Fatalf("expected non-regular entry error, got %v", err)

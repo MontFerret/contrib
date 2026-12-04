@@ -20,7 +20,7 @@ func New(setters ...Option) module.Module {
 			return fmt.Errorf("configure archive module: %w", err)
 		}
 
-		if err := lib.RegisterLib(bootstrap.Host().Library().Namespace("ARCHIVE")); err != nil {
+		if err := lib.RegisterLib(bootstrap.Host().Library().Namespace("archive")); err != nil {
 			return err
 		}
 
