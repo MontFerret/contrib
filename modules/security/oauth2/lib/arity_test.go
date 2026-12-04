@@ -16,21 +16,21 @@ func TestFunctionsValidateArity(t *testing.T) {
 		min      int
 		max      int
 	}{
-		{name: "DISCOVER", function: Discover, min: 1, max: 2},
-		{name: "PROVIDER", function: Provider, min: 1, max: 1},
-		{name: "CLIENT", function: Client, min: 2, max: 2},
-		{name: "CLIENT_CREDENTIALS", function: ClientCredentials, min: 1, max: 2},
-		{name: "REFRESH", function: Refresh, min: 2, max: 2},
-		{name: "TOKEN", function: Token, min: 2, max: 2},
-		{name: "ACCESS_TOKEN", function: AccessToken, min: 1, max: 1},
-		{name: "REFRESH_TOKEN", function: RefreshToken, min: 1, max: 1},
-		{name: "ID_TOKEN", function: IDToken, min: 1, max: 1},
-		{name: "TOKEN_TYPE", function: TokenType, min: 1, max: 1},
-		{name: "SCOPES", function: Scopes, min: 1, max: 1},
-		{name: "EXPIRES_AT", function: ExpiresAt, min: 1, max: 1},
-		{name: "EXPIRED", function: Expired, min: 1, max: 2},
-		{name: "VALID_FOR", function: ValidFor, min: 1, max: 1},
-		{name: "AUTH_HEADER", function: AuthHeader, min: 1, max: 1},
+		{name: "discover", function: Discover, min: 1, max: 2},
+		{name: "provider", function: Provider, min: 1, max: 1},
+		{name: "client", function: Client, min: 2, max: 2},
+		{name: "client_credentials", function: ClientCredentials, min: 1, max: 2},
+		{name: "refresh", function: Refresh, min: 2, max: 2},
+		{name: "token", function: Token, min: 2, max: 2},
+		{name: "access_token", function: AccessToken, min: 1, max: 1},
+		{name: "refresh_token", function: RefreshToken, min: 1, max: 1},
+		{name: "id_token", function: IDToken, min: 1, max: 1},
+		{name: "token_type", function: TokenType, min: 1, max: 1},
+		{name: "scopes", function: Scopes, min: 1, max: 1},
+		{name: "expires_at", function: ExpiresAt, min: 1, max: 1},
+		{name: "expired", function: Expired, min: 1, max: 2},
+		{name: "valid_for", function: ValidFor, min: 1, max: 1},
+		{name: "auth_header", function: AuthHeader, min: 1, max: 1},
 	}
 
 	for _, test := range tests {
@@ -58,15 +58,15 @@ func TestFunctionsRejectWrongHostAndConfigTypes(t *testing.T) {
 	stringValue := runtime.NewString("wrong")
 
 	if _, err := Provider(ctx, stringValue); err == nil {
-		t.Fatal("PROVIDER accepted a string config")
+		t.Fatal("provider accepted a string config")
 	}
 	if _, err := Client(ctx, stringValue, runtime.NewObject()); err == nil {
-		t.Fatal("CLIENT accepted a non-provider host value")
+		t.Fatal("client accepted a non-provider host value")
 	}
 	if _, err := AccessToken(ctx, stringValue); err == nil {
-		t.Fatal("ACCESS_TOKEN accepted a non-token host value")
+		t.Fatal("access_token accepted a non-token host value")
 	}
 	if _, err := Discover(ctx, runtime.NewInt(1)); err == nil {
-		t.Fatal("DISCOVER accepted a non-string issuer")
+		t.Fatal("discover accepted a non-string issuer")
 	}
 }
