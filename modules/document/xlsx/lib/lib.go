@@ -5,24 +5,24 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// RegisterLib registers the DOCUMENT::XLSX namespace functions in the provided
+// RegisterLib registers the document::xlsx namespace functions in the provided
 // namespace.
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("CREATE", Create),
-		sdk.Func("OPEN", Open),
-		sdk.Func("SHEETS", Sheets),
-		sdk.Func("SAVE", Save),
-		sdk.Func("CLOSE", Close),
-		sdk.Func("SHEET", Sheet),
-		sdk.Func("ADD_SHEET", AddSheet),
-		sdk.Func("DELETE_SHEET", DeleteSheet),
-		sdk.Func("GET", Get),
-		sdk.Func("RANGE", Range),
-		sdk.Func("APPEND", Append),
-		sdk.Func("SAVE_AS", SaveAs),
-		sdk.Func("SET", Set),
-		sdk.Func("WRITE_RANGE", WriteRange),
+		sdk.Func("create", Create),
+		sdk.Func("open", Open),
+		sdk.Func("sheets", Sheets),
+		sdk.Func("save", Save),
+		sdk.Func("close", Close),
+		sdk.Func("sheet", Sheet),
+		sdk.Func("add_sheet", AddSheet),
+		sdk.Func("delete_sheet", DeleteSheet),
+		sdk.Func("get", Get),
+		sdk.Func("range", Range),
+		sdk.Func("append", Append),
+		sdk.Func("save_as", SaveAs),
+		sdk.Func("set", Set),
+		sdk.Func("write_range", WriteRange),
 	)
 }

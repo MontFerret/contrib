@@ -1,25 +1,25 @@
-LET workbook = DOCUMENT::XLSX::OPEN("./sales.xlsx")
-LET source = DOCUMENT::XLSX::SHEET(workbook, "Sales")
-LET output = DOCUMENT::XLSX::ADD_SHEET(workbook, "Active Sales")
+let workbook = document::xlsx::open("./sales.xlsx")
+let source = document::xlsx::sheet(workbook, "Sales")
+let output = document::xlsx::add_sheet(workbook, "Active Sales")
 
-LET activeRows = (
-  FOR row IN (
-    QUERY "A1:D100" IN source WITH {
+let activeRows = (
+  for row in (
+    query "A1:D100" in source with {
       headers: true,
       trimEmptyRows: true
     }
   )
-    FILTER row.Active == true
-    RETURN [
+    filter row.Active == true
+    return [
       row.Name,
       row.Department,
       row.Score
     ]
 )
 
-DOCUMENT::XLSX::WRITE_RANGE(output, "A1", UNION(
+document::xlsx::write_range(output, "A1", union(
   [["Name", "Department", "Score"]],
   activeRows
 ))
-DOCUMENT::XLSX::SAVE_AS(workbook, "./output/active-sales.xlsx")
-DOCUMENT::XLSX::CLOSE(workbook)
+document::xlsx::save_as(workbook, "./output/active-sales.xlsx")
+document::xlsx::close(workbook)

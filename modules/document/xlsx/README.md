@@ -1,6 +1,6 @@
-# DOCUMENT::XLSX Module
+# document::xlsx Module
 
-`github.com/MontFerret/contrib/modules/document/xlsx` registers Microsoft Excel-compatible `.xlsx` workbook helpers under the `DOCUMENT::XLSX` namespace.
+`github.com/MontFerret/contrib/modules/document/xlsx` registers Microsoft Excel-compatible `.xlsx` workbook helpers under the `document::xlsx` namespace.
 
 The module focuses on workbook lifecycle, worksheets, scalar cell values, rectangular ranges, row appends, persistence, and worksheet querying. It does not expose the underlying Go Excel library through Ferret.
 
@@ -38,60 +38,60 @@ func main() {
 
 The module is importable by embedded applications and by external Ferret plugin packaging. This repository does not add it to a default CLI binary or define a plugin manifest.
 
-`OPEN`, `SAVE`, and `SAVE_AS` use Ferret's filesystem from the execution context. Configure `ferret.WithFSRoot` in the host application to allow disk access, and use workbook paths relative to that root. `ferret.WithFSReadOnly` blocks writes through this module.
+`open`, `save`, and `save_as` use Ferret's filesystem from the execution context. Configure `ferret.WithFSRoot` in the host application to allow disk access, and use workbook paths relative to that root. `ferret.WithFSReadOnly` blocks writes through this module.
 
 ## Function Reference
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `DOCUMENT::XLSX::CREATE` | `CREATE()` | Workbook handle | Creates an in-memory workbook. |
-| `DOCUMENT::XLSX::OPEN` | `OPEN(path)` | Workbook handle | Opens an existing `.xlsx` through Ferret's filesystem; never creates on failure. |
-| `DOCUMENT::XLSX::SHEETS` | `SHEETS(workbook)` | `Array<String>` | Worksheet names in workbook order. |
-| `DOCUMENT::XLSX::SHEET` | `SHEET(workbook, name)` | Worksheet handle | Fails when the sheet does not exist. |
-| `DOCUMENT::XLSX::ADD_SHEET` | `ADD_SHEET(workbook, name)` | Worksheet handle | Creates a worksheet. |
-| `DOCUMENT::XLSX::DELETE_SHEET` | `DELETE_SHEET(workbook, name)` | `Boolean` | Deletes a worksheet and invalidates existing handles to it. |
-| `DOCUMENT::XLSX::GET` | `GET(sheet, cell)` | Scalar or `NONE` | Reads one A1 cell. |
-| `DOCUMENT::XLSX::SET` | `SET(sheet, cell, value)` | `Boolean` | Writes one scalar value. |
-| `DOCUMENT::XLSX::RANGE` | `RANGE(sheet, range)` | Row arrays | Reads a rectangular A1 range. |
-| `DOCUMENT::XLSX::WRITE_RANGE` | `WRITE_RANGE(sheet, rangeOrCell, rows)` | `Boolean` | Writes a rectangular array of row arrays. |
-| `DOCUMENT::XLSX::APPEND` | `APPEND(sheet, rows)` | `Boolean` | Appends after the last populated row. |
-| `DOCUMENT::XLSX::SAVE` | `SAVE(workbook)` | `Boolean` | Saves to the current path. Created workbooks need `SAVE_AS` first. |
-| `DOCUMENT::XLSX::SAVE_AS` | `SAVE_AS(workbook, path)` | `Boolean` | Saves through Ferret's filesystem and makes `path` the current path. Parent directories must already exist. |
-| `DOCUMENT::XLSX::CLOSE` | `CLOSE(workbook)` | `Boolean` | Releases resources. Repeated close is idempotent. |
+| `document::xlsx::create` | `create()` | Workbook handle | Creates an in-memory workbook. |
+| `document::xlsx::open` | `open(path)` | Workbook handle | Opens an existing `.xlsx` through Ferret's filesystem; never creates on failure. |
+| `document::xlsx::sheets` | `sheets(workbook)` | `Array<String>` | Worksheet names in workbook order. |
+| `document::xlsx::sheet` | `sheet(workbook, name)` | Worksheet handle | Fails when the sheet does not exist. |
+| `document::xlsx::add_sheet` | `add_sheet(workbook, name)` | Worksheet handle | Creates a worksheet. |
+| `document::xlsx::delete_sheet` | `delete_sheet(workbook, name)` | `Boolean` | Deletes a worksheet and invalidates existing handles to it. |
+| `document::xlsx::get` | `get(sheet, cell)` | Scalar or `none` | Reads one A1 cell. |
+| `document::xlsx::set` | `set(sheet, cell, value)` | `Boolean` | Writes one scalar value. |
+| `document::xlsx::range` | `range(sheet, range)` | Row arrays | Reads a rectangular A1 range. |
+| `document::xlsx::write_range` | `write_range(sheet, rangeOrCell, rows)` | `Boolean` | Writes a rectangular array of row arrays. |
+| `document::xlsx::append` | `append(sheet, rows)` | `Boolean` | Appends after the last populated row. |
+| `document::xlsx::save` | `save(workbook)` | `Boolean` | Saves to the current path. Created workbooks need `save_as` first. |
+| `document::xlsx::save_as` | `save_as(workbook, path)` | `Boolean` | Saves through Ferret's filesystem and makes `path` the current path. Parent directories must already exist. |
+| `document::xlsx::close` | `close(workbook)` | `Boolean` | Releases resources. Repeated close is idempotent. |
 
 ## Reading And Writing
 
 ```fql
-LET workbook = DOCUMENT::XLSX::CREATE()
-LET sheet = DOCUMENT::XLSX::SHEET(workbook, "Sheet1")
+let workbook = document::xlsx::create()
+let sheet = document::xlsx::sheet(workbook, "Sheet1")
 
-DOCUMENT::XLSX::SET(sheet, "A1", "Name")
-DOCUMENT::XLSX::SET(sheet, "B1", "Score")
-DOCUMENT::XLSX::WRITE_RANGE(sheet, "A2", [
+document::xlsx::set(sheet, "A1", "Name")
+document::xlsx::set(sheet, "B1", "Score")
+document::xlsx::write_range(sheet, "A2", [
   ["Alice", 92],
   ["Bob", 81]
 ])
 
-RETURN DOCUMENT::XLSX::RANGE(sheet, "A1:B3")
+return document::xlsx::range(sheet, "A1:B3")
 ```
 
-`WRITE_RANGE` accepts either a start cell (`"A1"`) or a full range (`"A1:B3"`). A full range must match the supplied matrix dimensions. Rows must be rectangular; errors include the invalid one-based row index.
+`write_range` accepts either a start cell (`"A1"`) or a full range (`"A1:B3"`). A full range must match the supplied matrix dimensions. Rows must be rectangular; errors include the invalid one-based row index.
 
-`APPEND` finds the last row with at least one non-empty value according to the workbook's current worksheet values. It ignores intentionally empty trailing rows and style-only rows.
+`append` finds the last row with at least one non-empty value according to the workbook's current worksheet values. It ignores intentionally empty trailing rows and style-only rows.
 
 ## Querying Worksheets
 
 Worksheet handles are queryable. The query payload is a string A1 range:
 
 ```fql
-LET rows = QUERY "A1:D20" IN sheet
-LET sameRows = sheet[~ "A1:D20"]
+let rows = query "A1:D20" in sheet
+let sameRows = sheet[~ "A1:D20"]
 ```
 
-Without `WITH.headers`, queries return row arrays. With `headers: true`, the first row becomes object keys and is not returned as data:
+Without `with.headers`, queries return row arrays. With `headers: true`, the first row becomes object keys and is not returned as data:
 
 ```fql
-RETURN QUERY "A1:D100" IN sheet WITH {
+return query "A1:D100" in sheet with {
   headers: true,
   trimEmptyRows: true
 }
@@ -108,45 +108,45 @@ Header conversion is deterministic:
 ## Complete Example
 
 ```fql
-LET workbook = DOCUMENT::XLSX::OPEN("./sales.xlsx")
-LET source = DOCUMENT::XLSX::SHEET(workbook, "Sales")
-LET output = DOCUMENT::XLSX::ADD_SHEET(workbook, "Active Sales")
+let workbook = document::xlsx::open("./sales.xlsx")
+let source = document::xlsx::sheet(workbook, "Sales")
+let output = document::xlsx::add_sheet(workbook, "Active Sales")
 
-LET activeRows = (
-  FOR row IN (
-    QUERY "A1:D100" IN source WITH {
+let activeRows = (
+  for row in (
+    query "A1:D100" in source with {
       headers: true,
       trimEmptyRows: true
     }
   )
-    FILTER row.Active == true
-    RETURN [
+    filter row.Active == true
+    return [
       row.Name,
       row.Department,
       row.Score
     ]
 )
 
-DOCUMENT::XLSX::WRITE_RANGE(output, "A1", UNION(
+document::xlsx::write_range(output, "A1", union(
   [["Name", "Department", "Score"]],
   activeRows
 ))
-DOCUMENT::XLSX::SAVE_AS(workbook, "./output/active-sales.xlsx")
-DOCUMENT::XLSX::CLOSE(workbook)
+document::xlsx::save_as(workbook, "./output/active-sales.xlsx")
+document::xlsx::close(workbook)
 ```
 
 ## Type Conversion
 
 Reads return deterministic scalar Ferret values:
 
-- empty cell -> `NONE`;
+- empty cell -> `none`;
 - string -> `String`;
 - boolean -> `Boolean`;
 - integer-like number within range -> `Int`;
 - other number -> `Float`;
 - explicit Excel date cells or cells with built-in date/time styles -> `DateTime` when the serial value can be decoded.
 
-Writes accept `NONE`, strings, booleans, integers, floats, and `DateTime`. Arrays, objects, binary values, functions, and host values are rejected rather than serialized implicitly.
+Writes accept `none`, strings, booleans, integers, floats, and `DateTime`. Arrays, objects, binary values, functions, and host values are rejected rather than serialized implicitly.
 
 Formula cells return the cached/displayed value available in the file. The module does not implement an Excel calculation engine, so formulas created or changed by other tools may need to be recalculated by Excel-compatible software before cached values are current.
 

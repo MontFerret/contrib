@@ -1,10 +1,10 @@
-LET workbook = DOCUMENT::XLSX::CREATE()
-LET sheet = DOCUMENT::XLSX::SHEET(workbook, "Sheet1")
+let workbook = document::xlsx::create()
+let sheet = document::xlsx::sheet(workbook, "Sheet1")
 
-DOCUMENT::XLSX::DELETE_SHEET(workbook, "Sheet1")
+document::xlsx::delete_sheet(workbook, "Sheet1")
 
-LET deleted = DOCUMENT::XLSX::GET(sheet, "A1") ON ERROR RETURN "deleted"
-DOCUMENT::XLSX::CLOSE(workbook)
-LET closed = DOCUMENT::XLSX::SHEETS(workbook) ON ERROR RETURN "closed"
+let deleted = document::xlsx::get(sheet, "A1") on error return "deleted"
+document::xlsx::close(workbook)
+let closed = document::xlsx::sheets(workbook) on error return "closed"
 
-RETURN T::EQ(deleted, "deleted") AND T::EQ(closed, "closed")
+return t::eq(deleted, "deleted") and t::eq(closed, "closed")
