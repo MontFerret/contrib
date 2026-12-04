@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/redis
-namespace: DB::REDIS
+namespace: db::redis
 version: 1.0.0-rc.6
-description: Redis connection handles and generic command execution under DB::REDIS for Ferret.
+description: Redis connection handles and generic command execution under db::redis for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,7 +23,7 @@ categories:
   - databases
 exports:
   namespaces:
-    - name: DB::REDIS
+    - name: db::redis
       functions:
-        - OPEN
-        - CLOSE
+        - open
+        - close

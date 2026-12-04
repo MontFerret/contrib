@@ -1,2 +1,2 @@
-// Package lib contains the Ferret-facing DB::REDIS function bridge.
+// Package lib contains the Ferret-facing db::redis function bridge.
 package lib
