@@ -85,7 +85,7 @@ func TestWorkbookSaveAsOpenAndSave(t *testing.T) {
 		t.Fatalf("unexpected set B1 error: %v", err)
 	}
 
-	if err := workbook.Save(ctx); err == nil || !strings.Contains(err.Error(), "SAVE_AS") {
+	if err := workbook.Save(ctx); err == nil || !strings.Contains(err.Error(), "document::xlsx save failed") || !strings.Contains(err.Error(), "use document::xlsx::save_as") {
 		t.Fatalf("expected save without path error, got %v", err)
 	}
 	if err := workbook.SaveAs(ctx, "missing/out.xlsx"); err == nil || !strings.Contains(err.Error(), "parent directory") {

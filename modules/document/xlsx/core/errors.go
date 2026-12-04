@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 var (
@@ -16,7 +17,7 @@ func OperationError(operation string, err error) error {
 		return nil
 	}
 
-	return fmt.Errorf("DOCUMENT::XLSX %s failed: %w", operation, err)
+	return fmt.Errorf("document::xlsx %s failed: %w", strings.ToLower(operation), err)
 }
 
 func OperationErrorf(operation, format string, args ...any) error {

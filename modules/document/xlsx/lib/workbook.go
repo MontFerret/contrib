@@ -22,7 +22,7 @@ func Create(context.Context) (runtime.Value, error) {
 func Open(ctx context.Context, pathValue runtime.Value) (runtime.Value, error) {
 	path, ok := pathValue.(runtime.String)
 	if !ok {
-		return runtime.None, fmt.Errorf("DOCUMENT::XLSX OPEN failed: path must be a string")
+		return runtime.None, fmt.Errorf("document::xlsx open failed: path must be a string")
 	}
 
 	return core.Open(ctx, path.String())

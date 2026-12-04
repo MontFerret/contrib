@@ -141,7 +141,7 @@ func (w *Workbook) Save(ctx context.Context) error {
 	}
 
 	if w.path == "" {
-		return OperationErrorf("SAVE", "cannot save an in-memory workbook without a path; use DOCUMENT::XLSX::SAVE_AS")
+		return OperationErrorf("SAVE", "cannot save an in-memory workbook without a path; use document::xlsx::save_as")
 	}
 
 	if err := writeWorkbookFile(ctx, w.file, w.path); err != nil {

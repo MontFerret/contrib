@@ -25,5 +25,4 @@ t::eq(first[0], "Alice")
 t::eq(count, 2)
 t::true(exists)
 
-// Legacy uppercase and mixed-case spellings still resolve case-insensitively.
-return DOCUMENT::Xlsx::CLOSE(workbook)
+return document::xlsx::close(workbook)
