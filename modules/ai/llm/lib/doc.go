@@ -1,2 +1,2 @@
-// Package lib contains the thin Ferret function bridge for AI::LLM.
+// Package lib contains the thin Ferret function bridge for ai::llm.
 package lib

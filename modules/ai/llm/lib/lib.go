@@ -4,21 +4,21 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
 
-// RegisterLib registers the AI::LLM namespace functions.
+// RegisterLib registers the ai::llm namespace functions.
 func RegisterLib(ns runtime.Namespace) {
 	ns.Function().A2().
-		Add("MODEL", Model).
-		Add("SESSION", Session)
+		Add("model", Model).
+		Add("session", Session)
 
 	ns.Function().Var().
-		Add("GENERATE", Generate).
-		Add("CHAT", Chat).
-		Add("SUMMARIZE", Summarize).
-		Add("EXTRACT", Extract).
-		Add("CLASSIFY", Classify)
+		Add("generate", Generate).
+		Add("chat", Chat).
+		Add("summarize", Summarize).
+		Add("extract", Extract).
+		Add("classify", Classify)
 
 	ns.Function().A1().
-		Add("RESET", Reset).
-		Add("FORK", Fork).
-		Add("HISTORY", History)
+		Add("reset", Reset).
+		Add("fork", Fork).
+		Add("history", History)
 }

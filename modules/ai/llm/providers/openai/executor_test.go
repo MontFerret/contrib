@@ -409,7 +409,7 @@ func TestExecutorAnnotatesUnsupportedExtractOption(t *testing.T) {
 	if code := errorCode(t, err); code != core.ErrInvalidOptions {
 		t.Fatalf("expected %s, got %s", core.ErrInvalidOptions, code)
 	}
-	const expected = "AI_LLM_INVALID_OPTIONS: EXTRACT: provider rejected the temperature option"
+	const expected = "AI_LLM_INVALID_OPTIONS: extract: provider rejected the temperature option"
 	if err.Error() != expected {
 		t.Fatalf("expected %q, got %q", expected, err)
 	}

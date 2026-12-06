@@ -115,7 +115,7 @@ func semanticKeys(mode Mode) ([]string, error) {
 	case ModeClassify:
 		return []string{"labels", "instructions"}, nil
 	default:
-		return nil, NewError(ErrUnsupportedOperation, "unsupported AI::LLM operation")
+		return nil, NewError(ErrUnsupportedOperation, "unsupported ai::llm operation")
 	}
 }
 
@@ -163,7 +163,7 @@ func decodeSemanticInput(ctx context.Context, mode Mode, input semanticExecution
 			options.Labels = labels
 		}
 	default:
-		return options, NewError(ErrUnsupportedOperation, "unsupported AI::LLM operation")
+		return options, NewError(ErrUnsupportedOperation, "unsupported ai::llm operation")
 	}
 
 	return options, nil

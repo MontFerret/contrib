@@ -13,7 +13,7 @@ type mod struct {
 	providerFactories []core.ProviderFactory
 }
 
-// New returns the AI::LLM module. Custom factories deliberately replace a
+// New returns the ai::llm module. Custom factories deliberately replace a
 // built-in provider with the same normalized name.
 func New(opts ...Option) module.Module {
 	config := &options{}
@@ -42,7 +42,7 @@ func (m *mod) Register(bootstrap module.Bootstrap) error {
 		}
 	}
 
-	lib.RegisterLib(bootstrap.Host().Library().Namespace("AI").Namespace("LLM"))
+	lib.RegisterLib(bootstrap.Host().Library().Namespace("ai").Namespace("llm"))
 	bootstrap.Hooks().Session().BeforeRun(func(ctx context.Context) (context.Context, error) {
 		ctx = core.WithRegistry(ctx, registry)
 

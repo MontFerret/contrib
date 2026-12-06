@@ -139,7 +139,7 @@ func executeTextOperation(ctx context.Context, mode core.Mode, args ...runtime.V
 func targetAndInput(ctx context.Context, args []runtime.Value) (core.Target, string, error) {
 	target, ok := args[0].(core.Target)
 	if !ok {
-		return nil, "", core.NewError(core.ErrInvalidOptions, "expected an AI::LLM model or session")
+		return nil, "", core.NewError(core.ErrInvalidOptions, "expected an ai::llm model or session")
 	}
 
 	input, err := sdk.DecodeArg[string](
