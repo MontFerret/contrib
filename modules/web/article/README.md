@@ -1,12 +1,12 @@
-# WEB::ARTICLE Module
+# web::article Module
 
-`github.com/MontFerret/contrib/modules/web/article` registers article extraction helpers under the `WEB::ARTICLE` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/web/article` registers article extraction helpers under the `web::article` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `WEB::ARTICLE::EXTRACT`
-- `WEB::ARTICLE::TEXT`
-- `WEB::ARTICLE::MARKDOWN`
+- `web::article::extract`
+- `web::article::text`
+- `web::article::markdown`
 
 ## Install
 
@@ -46,13 +46,13 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `WEB::ARTICLE::EXTRACT` | `WEB::ARTICLE::EXTRACT(input)` | `Object` | Extracts a normalized article object from raw HTML, `HTMLPage`, `HTMLDocument`, or `HTMLElement`. |
-| `WEB::ARTICLE::TEXT` | `WEB::ARTICLE::TEXT(input)` | `String \| None` | Returns the cleaned main article text when meaningful content is found. |
-| `WEB::ARTICLE::MARKDOWN` | `WEB::ARTICLE::MARKDOWN(input)` | `String \| None` | Returns the cleaned article body rendered as Markdown when available. |
+| `web::article::extract` | `web::article::extract(input)` | `Object` | Extracts a normalized article object from raw HTML, `HTMLPage`, `HTMLDocument`, or `HTMLElement`. |
+| `web::article::text` | `web::article::text(input)` | `String \| None` | Returns the cleaned main article text when meaningful content is found. |
+| `web::article::markdown` | `web::article::markdown(input)` | `String \| None` | Returns the cleaned article body rendered as Markdown when available. |
 
 ## Return Shape
 
-`WEB::ARTICLE::EXTRACT` always returns an object with these fields:
+`web::article::extract` always returns an object with these fields:
 
 ```json
 {
@@ -83,29 +83,29 @@ Missing values are returned as `null`.
 ### Extract A Normalized Article
 
 ```fql
-LET response = HTTP::GET($url)
-RETURN WEB::ARTICLE::EXTRACT(response.body)
+let response = http::get($url)
+return web::article::extract(response.body)
 ```
 
 ### Extract From A JS-Rendered Page
 
 ```fql
-LET page = HTML::DOCUMENT($url, true)
-RETURN WEB::ARTICLE::EXTRACT(page)
+let page = html::document($url, true)
+return web::article::extract(page)
 ```
 
 ### Get Clean Article Text
 
 ```fql
-RETURN WEB::ARTICLE::TEXT($html)
+return web::article::text($html)
 ```
 
 ### Render Markdown For Indexing Or Export
 
 ```fql
-RETURN {
+return {
   url: $url,
-  markdown: WEB::ARTICLE::MARKDOWN(HTTP::GET($url).body)
+  markdown: web::article::markdown(http::get($url).body)
 }
 ```
 

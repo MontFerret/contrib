@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("WEB").Namespace("ARTICLE")); err != nil {
+	if err := RegisterLib(library.Namespace("web").Namespace("article")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,9 +19,9 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"WEB::ARTICLE::EXTRACT",
-		"WEB::ARTICLE::MARKDOWN",
-		"WEB::ARTICLE::TEXT",
+		"web::article::extract",
+		"web::article::markdown",
+		"web::article::text",
 	}
 
 	if funcs.Size() != len(expected) {

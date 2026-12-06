@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/article
-namespace: WEB::ARTICLE
+namespace: web::article
 version: 1.0.0-rc.19
-description: Article extraction helpers under WEB::ARTICLE for Ferret.
+description: Article extraction helpers under web::article for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -24,8 +24,8 @@ categories:
   - content-extraction
 exports:
   namespaces:
-    - name: WEB::ARTICLE
+    - name: web::article
       functions:
-        - EXTRACT
-        - TEXT
-        - MARKDOWN
+        - extract
+        - text
+        - markdown

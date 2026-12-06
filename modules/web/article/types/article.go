@@ -2,7 +2,7 @@ package types
 
 import "github.com/MontFerret/ferret/v2/pkg/runtime"
 
-// Article is the normalized WEB::ARTICLE extraction result.
+// Article is the normalized web::article extraction result.
 type Article struct {
 	Title              *string
 	Byline             *string

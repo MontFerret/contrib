@@ -1,15 +1,15 @@
-LET url = @lab.static.static + "/article.html"
-LET doc = DOCUMENT(url)
-LET element = ELEMENT(doc, "article")
-LET article = WEB::ARTICLE::EXTRACT(element)
+let url = @lab.static.static + "/article.html"
+let doc = document(url)
+let node = element(doc, "article")
+let article = web::article::extract(node)
 
-T::EQ(article.title, "Ferret Lab Article Fixture")
-T::NONE(article.canonicalUrl)
-T::NONE(article.siteName)
-T::NOT::NONE(article.text)
-T::NOT::NONE(article.html)
-T::NOT::NONE(article.markdown)
-T::NOT::EQ(REGEX_REPLACE(article.text, "article extraction through the same runtime path", ""), article.text)
-T::EQ(REGEX_REPLACE(article.text, "Overview Grid", ""), article.text)
+t::eq(article.title, "Ferret Lab Article Fixture")
+t::none(article.canonicalUrl)
+t::none(article.siteName)
+t::not::none(article.text)
+t::not::none(article.html)
+t::not::none(article.markdown)
+t::not::eq(regex_replace(article.text, "article extraction through the same runtime path", ""), article.text)
+t::eq(regex_replace(article.text, "Overview Grid", ""), article.text)
 
-RETURN NONE
+return none

@@ -1,2 +1,2 @@
-// Package lib exposes the Ferret-facing WEB::ARTICLE functions.
+// Package lib exposes the Ferret-facing web::article functions.
 package lib
