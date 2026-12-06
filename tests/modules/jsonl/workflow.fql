@@ -1,0 +1,7 @@
+let data = '{"name":"Alice","active":true}\n{"name":"Bob","active":false}\n{"name":"雪","active":true}'
+let rows = jsonl::decode(data)
+let active = (for row in rows filter row.active return row)
+let output = jsonl::encode(active)
+t::eq(length(rows), 3)
+t::eq(jsonl::decode(output), [{name: "Alice", active: true}, {name: "雪", active: true}])
+return t::eq(length(active), 2)

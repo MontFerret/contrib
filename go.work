@@ -9,6 +9,7 @@ use (
 	./modules/db/sqlite
 	./modules/document/pdf
 	./modules/document/xlsx
+	./modules/jsonl
 	./modules/net/rest
 	./modules/security/jwt
 	./modules/security/oauth2

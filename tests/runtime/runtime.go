@@ -17,6 +17,7 @@ import (
 	dbsqlite "github.com/MontFerret/contrib/modules/db/sqlite"
 	documentpdf "github.com/MontFerret/contrib/modules/document/pdf"
 	documentxlsx "github.com/MontFerret/contrib/modules/document/xlsx"
+	"github.com/MontFerret/contrib/modules/jsonl"
 	restmodule "github.com/MontFerret/contrib/modules/net/rest"
 	jwtmodule "github.com/MontFerret/contrib/modules/security/jwt"
 	oauth2module "github.com/MontFerret/contrib/modules/security/oauth2"
@@ -77,6 +78,7 @@ func newRuntime(browserAddress string, logLevel ferret.LogLevel, stderr io.Write
 			dbsqlite.New(),
 			documentpdf.New(),
 			documentxlsx.New(),
+			jsonl.New(),
 			restmodule.New(),
 			jwtmodule.New(),
 			oauth2module.New(),

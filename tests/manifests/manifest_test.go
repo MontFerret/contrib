@@ -15,7 +15,7 @@ const (
 	expectedAuthor        = "MontFerret Authors"
 	expectedCompatibility = ">=2.0.0-alpha.58 <3.0.0"
 	expectedLicense       = "Apache-2.0"
-	expectedModuleCount   = 18
+	expectedModuleCount   = 19
 	expectedRepositoryURL = "https://github.com/MontFerret/contrib"
 	manifestFilename      = "ferret.yaml"
 )
@@ -187,8 +187,13 @@ func TestModuleManifests(t *testing.T) {
 				t.Errorf("authors = %#v, want exactly %q", manifest.Authors, expectedAuthor)
 			}
 
-			if manifest.Compatibility == nil || manifest.Compatibility.Ferret != expectedCompatibility {
-				t.Errorf("compatibility = %#v, want Ferret %q", manifest.Compatibility, expectedCompatibility)
+			wantCompatibility := expectedCompatibility
+			if modulePath == "jsonl" {
+				wantCompatibility = ">=2.0.0-alpha.62 <3.0.0"
+			}
+
+			if manifest.Compatibility == nil || manifest.Compatibility.Ferret != wantCompatibility {
+				t.Errorf("compatibility = %#v, want Ferret %q", manifest.Compatibility, wantCompatibility)
 			}
 
 			if manifest.Exports == nil || len(manifest.Exports.Namespaces) != 1 {

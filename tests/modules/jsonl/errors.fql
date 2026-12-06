@@ -1,0 +1,30 @@
+let blank = jsonl::decode("1\n\n") on error return "blank"
+let malformed = jsonl::decode("1\n{") on error return "malformed"
+let multiple = jsonl::decode("1 2") on error return "multiple"
+let limit = jsonl::encode([1], {maxBytes: 1}) on error return "limit"
+let unknown = jsonl::decode("1", {unknown: true}) on error return "unknown"
+let wrongType = jsonl::encode("1") on error return "type"
+let decodeOptionsNone = jsonl::decode("1", none) on error return "decode options none"
+let decodeFieldNone = jsonl::decode("1", {skipEmpty: none}) on error return "decode field none"
+let encodeOptionsNone = jsonl::encode([1], none) on error return "encode options none"
+let encodeFieldNone = jsonl::encode([1], {finalNewline: none}) on error return "encode field none"
+let blankByDefault = jsonl::decode("1\n\n") on error return "blank by default"
+let decodeFalse = jsonl::decode("1", {skipEmpty: false})
+let encodeDefault = jsonl::encode([1])
+let encodeFalse = jsonl::encode([1], {finalNewline: false})
+let noneRecord = jsonl::encode([none])
+t::eq(blank, "blank")
+t::eq(malformed, "malformed")
+t::eq(multiple, "multiple")
+t::eq(limit, "limit")
+t::eq(unknown, "unknown")
+t::eq(wrongType, "type")
+t::eq(decodeOptionsNone, "decode options none")
+t::eq(decodeFieldNone, "decode field none")
+t::eq(encodeOptionsNone, "encode options none")
+t::eq(encodeFieldNone, "encode field none")
+t::eq(blankByDefault, "blank by default")
+t::eq(decodeFalse, [1])
+t::eq(encodeDefault, "1\n")
+t::eq(encodeFalse, "1")
+return t::eq(noneRecord, "null\n")

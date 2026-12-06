@@ -1,0 +1,4 @@
+t::eq(jsonl::encode([]), "")
+t::eq(jsonl::encode([1, none, true]), "1\nnull\ntrue\n")
+t::eq(jsonl::encode(["a\nb", "雪"], {finalNewline: false}), encoding::query_unescape("%22a%5Cnb%22%0A%22雪%22"))
+return t::eq(JSONL::DECODE(Jsonl::Encode([1])), [1])
