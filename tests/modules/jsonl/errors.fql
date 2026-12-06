@@ -1,0 +1,12 @@
+let blank = jsonl::decode("1\n\n") on error return "blank"
+let malformed = jsonl::decode("1\n{") on error return "malformed"
+let multiple = jsonl::decode("1 2") on error return "multiple"
+let limit = jsonl::encode([1], {maxBytes: 1}) on error return "limit"
+let unknown = jsonl::decode("1", {unknown: true}) on error return "unknown"
+let wrongType = jsonl::encode("1") on error return "type"
+t::eq(blank, "blank")
+t::eq(malformed, "malformed")
+t::eq(multiple, "multiple")
+t::eq(limit, "limit")
+t::eq(unknown, "unknown")
+return t::eq(wrongType, "type")

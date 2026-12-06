@@ -12,6 +12,7 @@ require (
 	github.com/MontFerret/contrib/modules/db/sqlite v1.0.0-rc.13
 	github.com/MontFerret/contrib/modules/document/pdf v1.0.0-rc.9
 	github.com/MontFerret/contrib/modules/document/xlsx v1.0.0-rc.9
+	github.com/MontFerret/contrib/modules/jsonl v0.1.0
 	github.com/MontFerret/contrib/modules/net/rest v1.0.0-rc.12
 	github.com/MontFerret/contrib/modules/security/jwt v1.0.0-rc.13
 	github.com/MontFerret/contrib/modules/security/oauth2 v1.0.0-rc.4
@@ -106,6 +107,7 @@ replace (
 	github.com/MontFerret/contrib/modules/db/sqlite => ../../modules/db/sqlite
 	github.com/MontFerret/contrib/modules/document/pdf => ../../modules/document/pdf
 	github.com/MontFerret/contrib/modules/document/xlsx => ../../modules/document/xlsx
+	github.com/MontFerret/contrib/modules/jsonl => ../../modules/jsonl
 	github.com/MontFerret/contrib/modules/net/rest => ../../modules/net/rest
 	github.com/MontFerret/contrib/modules/security/jwt => ../../modules/security/jwt
 	github.com/MontFerret/contrib/modules/security/oauth2 => ../../modules/security/oauth2

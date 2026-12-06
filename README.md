@@ -30,6 +30,7 @@ the [Ferret embedding guide](https://ferretlang.org/docs/embedding/modules/).
 | [`montferret/sqlite`](modules/db/sqlite/README.md) | `DB::SQLITE` | Open and query SQLite databases |
 | [`montferret/pdf`](modules/document/pdf/README.md) | `DOCUMENT::PDF` | Read PDF documents |
 | [`montferret/xlsx`](modules/document/xlsx/README.md) | `DOCUMENT::XLSX` | Work with Excel-compatible workbooks |
+| [`montferret/jsonl`](modules/jsonl/README.md) | `jsonl` | Decode and encode bounded JSON Lines data |
 | [`montferret/rest`](modules/net/rest/README.md) | `NET::REST` | Call REST APIs |
 | [`montferret/jwt`](modules/security/jwt/README.md) | `SECURITY::JWT` | Sign, verify, and inspect JSON Web Tokens |
 | [`montferret/oauth2`](modules/security/oauth2/README.md) | `SECURITY::OAUTH2` | Use OAuth 2.0 client grants and handle tokens |

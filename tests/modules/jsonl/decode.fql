@@ -1,0 +1,6 @@
+t::eq(jsonl::decode(""), [])
+t::eq(jsonl::decode(encoding::query_unescape("1%0D%0Anull%0D%0Atrue")), [1, none, true])
+t::eq(jsonl::decode('"雪☃"\n{"a":[false,2]}'), ["雪☃", {a: [false, 2]}])
+t::eq(jsonl::decode(encoding::query_unescape("%0A%20%09%0D%0A1"), {skipEmpty: true}), [1])
+t::eq(jsonl::decode("-9223372036854775808\n9223372036854775807"), encoding::json_parse("[-9223372036854775808,9223372036854775807]"))
+return t::eq(jsonl::decode(jsonl::encode([none, 1.5, [true], {x: "雪"}])), [none, 1.5, [true], {x: "雪"}])
