@@ -4,12 +4,12 @@ go 1.26.0
 
 require (
 	github.com/MontFerret/contrib/pkg/common v0.1.1
-	github.com/MontFerret/ferret/v2 v2.0.0-alpha.62
+	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
 	github.com/xuri/excelize/v2 v2.11.1
 )
 
 require (
-	github.com/MontFerret/api v1.0.0-alpha.21 // indirect
+	github.com/MontFerret/api v1.0.0-alpha.22 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/gobwas/glob v1.1.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect

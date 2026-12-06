@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
 	github.com/MontFerret/contrib/modules/web/html v1.0.0-rc.24
-	github.com/MontFerret/ferret/v2 v2.0.0-alpha.62
+	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
 	github.com/PuerkitoBio/goquery v1.13.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	golang.org/x/net v0.62.0
@@ -13,7 +13,7 @@ require (
 
 require (
 	github.com/JohannesKaufmann/dom v0.3.1 // indirect
-	github.com/MontFerret/api v1.0.0-alpha.21 // indirect
+	github.com/MontFerret/api v1.0.0-alpha.22 // indirect
 	github.com/MontFerret/cssx v0.2.0 // indirect
 	github.com/andybalholm/cascadia v1.3.5 // indirect
 	github.com/antchfx/htmlquery v1.3.7 // indirect

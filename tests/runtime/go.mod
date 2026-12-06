@@ -3,7 +3,7 @@ module github.com/MontFerret/contrib/tests/runner
 go 1.26.5
 
 require (
-	github.com/MontFerret/api v1.0.0-alpha.21
+	github.com/MontFerret/api v1.0.0-alpha.22
 	github.com/MontFerret/contrib/modules/ai/llm v1.0.0-rc.5
 	github.com/MontFerret/contrib/modules/archive v1.0.0-rc.4
 	github.com/MontFerret/contrib/modules/csv v1.0.0-rc.17
@@ -22,7 +22,7 @@ require (
 	github.com/MontFerret/contrib/modules/web/sitemap v1.0.0-rc.15
 	github.com/MontFerret/contrib/modules/xml v1.0.0-rc.17
 	github.com/MontFerret/contrib/modules/yaml v1.0.0-rc.15
-	github.com/MontFerret/ferret/v2 v2.0.0-alpha.62
+	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
 	github.com/MontFerret/wire v1.0.0-alpha.5
 	github.com/rs/zerolog v1.35.1
 	google.golang.org/grpc v1.84.0

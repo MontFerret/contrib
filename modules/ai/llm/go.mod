@@ -4,13 +4,13 @@ go 1.26.0
 
 require (
 	github.com/MontFerret/contrib/pkg/common v0.2.0
-	github.com/MontFerret/ferret/v2 v2.0.0-alpha.62
+	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
 	github.com/openai/openai-go/v3 v3.91.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 )
 
 require (
-	github.com/MontFerret/api v1.0.0-alpha.21 // indirect
+	github.com/MontFerret/api v1.0.0-alpha.22 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/gobwas/glob v1.1.0 // indirect
