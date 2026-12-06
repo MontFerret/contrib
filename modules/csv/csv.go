@@ -10,6 +10,6 @@ import (
 // Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("csv", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("CSV"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("csv"))
 	})
 }

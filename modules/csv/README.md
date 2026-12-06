@@ -1,14 +1,14 @@
 # CSV Module
 
-`github.com/MontFerret/contrib/modules/csv` registers CSV helpers under the `CSV` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/csv` registers CSV helpers under the `csv` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `CSV::DECODE`
-- `CSV::DECODE_ROWS`
-- `CSV::DECODE_STREAM`
-- `CSV::DECODE_ROWS_STREAM`
-- `CSV::ENCODE`
+- `csv::decode`
+- `csv::decode_rows`
+- `csv::decode_stream`
+- `csv::decode_rows_stream`
+- `csv::encode`
 
 ## Install
 
@@ -48,11 +48,11 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `CSV::DECODE` | `CSV::DECODE(data, opts?)` | `Object[]` | Decodes CSV text into objects. By default, the first row is treated as a header row. |
-| `CSV::DECODE_ROWS` | `CSV::DECODE_ROWS(data, opts?)` | `Any[][]` | Decodes CSV text into raw row arrays. Header rows stay in the output as data. |
-| `CSV::DECODE_STREAM` | `CSV::DECODE_STREAM(data, opts?)` | `Iterator<Object>` | Streaming object decoder. Accepts string or binary CSV input. |
-| `CSV::DECODE_ROWS_STREAM` | `CSV::DECODE_ROWS_STREAM(data, opts?)` | `Iterator<Any[]>` | Streaming row decoder. Accepts string or binary CSV input. |
-| `CSV::ENCODE` | `CSV::ENCODE(data, opts?)` | `String` | Encodes an array of objects or row arrays into CSV text. |
+| `csv::decode` | `csv::decode(data, opts?)` | `Object[]` | Decodes CSV text into objects. By default, the first row is treated as a header row. |
+| `csv::decode_rows` | `csv::decode_rows(data, opts?)` | `Any[][]` | Decodes CSV text into raw row arrays. Header rows stay in the output as data. |
+| `csv::decode_stream` | `csv::decode_stream(data, opts?)` | `Iterator<Object>` | Streaming object decoder. Accepts string or binary CSV input. |
+| `csv::decode_rows_stream` | `csv::decode_rows_stream(data, opts?)` | `Iterator<Any[]>` | Streaming row decoder. Accepts string or binary CSV input. |
+| `csv::encode` | `csv::encode(data, opts?)` | `String` | Encodes an array of objects or row arrays into CSV text. |
 
 ## Options
 
@@ -75,7 +75,7 @@ All options use camelCase keys when passed from Ferret queries.
 ### Decode Objects From A Headered CSV
 
 ```fql
-RETURN CSV::DECODE("name,age\nAlice,30\nBob,25")
+return csv::decode("name,age\nAlice,30\nBob,25")
 ```
 
 This returns objects keyed by the header row:
@@ -90,7 +90,7 @@ This returns objects keyed by the header row:
 ### Decode A Headerless CSV With Explicit Columns
 
 ```fql
-RETURN CSV::DECODE(
+return csv::decode(
   "Alice,Smith\nBob,Jones",
   {
     header: false,
@@ -102,7 +102,7 @@ RETURN CSV::DECODE(
 ### Decode Raw Rows
 
 ```fql
-RETURN CSV::DECODE_ROWS("name,age\nAlice,30")
+return csv::decode_rows("name,age\nAlice,30")
 ```
 
 This keeps the header row in the output:
@@ -117,7 +117,7 @@ This keeps the header row in the output:
 ### Encode Objects With Explicit Column Order
 
 ```fql
-RETURN CSV::ENCODE(
+return csv::encode(
   [
     { name: "Alice", age: 30 },
     { name: "Bob", age: 25 }
@@ -139,11 +139,11 @@ age,name
 ### Stream Decoded Objects
 
 ```fql
-FOR row IN CSV::DECODE_STREAM(
+for row in csv::decode_stream(
   "name,age\nAlice,30\nBob,25",
   { inferTypes: true }
 )
-RETURN row
+return row
 ```
 
 Streaming decode functions accept either string or binary CSV input.
