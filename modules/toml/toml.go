@@ -10,6 +10,6 @@ import (
 // a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("toml", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("TOML"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("toml"))
 	})
 }
