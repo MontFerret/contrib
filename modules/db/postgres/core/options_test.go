@@ -136,7 +136,7 @@ func TestDecodeOpenOptions(t *testing.T) {
 	}
 
 	_, err = DecodeOpenOptions(t.Context(), runtime.NewString("invalid"))
-	assertErrorContains(t, err, "DB::POSTGRES OPEN failed")
+	assertErrorContains(t, err, "db::postgres open failed")
 
 	_, err = DecodeOpenOptions(t.Context(), runtime.NewObjectWith(map[string]runtime.Value{
 		"uri":   runtime.NewString("postgres://localhost/ferret"),
@@ -149,6 +149,6 @@ func TestOpenWrapsValidationErrors(t *testing.T) {
 	t.Parallel()
 
 	_, err := Open(context.Background(), OpenOptions{})
-	assertErrorContains(t, err, "DB::POSTGRES OPEN failed")
+	assertErrorContains(t, err, "db::postgres open failed")
 	assertErrorContains(t, err, "exactly one of uri or structured connection fields must be provided")
 }

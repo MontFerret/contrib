@@ -29,14 +29,14 @@ func TestNewSmoke(t *testing.T) {
 func TestOpenValidationThroughFerret(t *testing.T) {
 	t.Parallel()
 
-	_, err := runFQL(t, `RETURN DB::POSTGRES::OPEN({})`)
+	_, err := runFQL(t, `return db::postgres::open({})`)
 	assertErrorContains(t, err, "exactly one of uri or structured connection fields must be provided")
 }
 
 func TestCloseRejectsWrongHandleThroughFerret(t *testing.T) {
 	t.Parallel()
 
-	_, err := runFQL(t, `RETURN DB::POSTGRES::CLOSE("invalid")`)
+	_, err := runFQL(t, `return db::postgres::close("invalid")`)
 	assertErrorContains(t, err, "expected Postgres database handle")
 }
 
@@ -56,28 +56,28 @@ func TestIntegrationPostgresThroughFerret(t *testing.T) {
 	finalDropSQL := rawFQLString(fmt.Sprintf("DROP TABLE IF EXISTS %s", table))
 
 	output, err := runFQL(t, fmt.Sprintf(`
-		LET db = DB::POSTGRES::OPEN({ uri: @dsn })
-		LET initialDrop = QUERY ONE %s IN db USING sql_exec
-		LET created = QUERY ONE %s IN db USING sql_exec
-		LET inserted = QUERY ONE %s IN db USING sql WITH {
+		let db = db::postgres::open({ uri: @dsn })
+		let initialDrop = query one %s in db using sql_exec
+		let created = query one %s in db using sql_exec
+		let inserted = query one %s in db using sql with {
 			params: ["Ada"]
 		}
-		LET updated = QUERY ONE %s IN db USING sql_exec WITH {
+		let updated = query one %s in db using sql_exec with {
 			params: ["Grace", "Ada"]
 		}
-		LET tx = DB::POSTGRES::BEGIN(db)
-		LET rollbackInsert = QUERY ONE %s IN tx USING sql_exec WITH {
+		let tx = db::postgres::begin(db)
+		let rollbackInsert = query one %s in tx using sql_exec with {
 			params: ["Rolled Back"]
 		}
-		LET rollback = DB::POSTGRES::ROLLBACK(tx)
-		LET rows = QUERY %s IN db USING sql
-		LET finalDrop = QUERY ONE %s IN db USING sql_exec
-		LET closed = DB::POSTGRES::CLOSE(db)
-		RETURN inserted.name == "Ada"
-			AND updated.rowsAffected == 1
-			AND updated.lastInsertId == NONE
-			AND LENGTH(rows) == 1
-			AND rows[0].name == "Grace"
+		let rollback = db::postgres::rollback(tx)
+		let rows = query %s in db using sql
+		let finalDrop = query one %s in db using sql_exec
+		let closed = db::postgres::close(db)
+		return inserted.name == "Ada"
+			and updated.rowsAffected == 1
+			and updated.lastInsertId == none
+			and length(rows) == 1
+			and rows[0].name == "Grace"
 	`, initialDropSQL, createSQL, insertSQL, updateSQL, rollbackInsertSQL, selectSQL, finalDropSQL),
 		ferret.WithRuntimeParam("dsn", runtime.NewString(dsn)),
 	)

@@ -1,2 +1,2 @@
-// Package lib contains the Ferret-facing DB::POSTGRES function bridge.
+// Package lib contains the Ferret-facing db::postgres function bridge.
 package lib
