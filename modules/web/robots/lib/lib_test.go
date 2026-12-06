@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("WEB").Namespace("ROBOTS")); err != nil {
+	if err := RegisterLib(library.Namespace("web").Namespace("robots")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,10 +19,10 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"WEB::ROBOTS::ALLOWS",
-		"WEB::ROBOTS::MATCH",
-		"WEB::ROBOTS::PARSE",
-		"WEB::ROBOTS::SITEMAPS",
+		"web::robots::allows",
+		"web::robots::match",
+		"web::robots::parse",
+		"web::robots::sitemaps",
 	}
 
 	if funcs.Size() != len(expected) {

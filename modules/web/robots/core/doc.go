@@ -1,2 +1,2 @@
-// Package core implements WEB::ROBOTS parsing and matching logic.
+// Package core implements web::robots parsing and matching logic.
 package core

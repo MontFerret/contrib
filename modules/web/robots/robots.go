@@ -6,10 +6,10 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the WEB::ROBOTS module, which registers the WEB::ROBOTS
+// New returns the web::robots module, which registers the web::robots
 // namespace functions on a Ferret host during bootstrap.
 func New() module.Module {
 	return sdk.NewModule("web/robots", func(bootstrap module.Bootstrap) error {
-		return lib.RegisterLib(bootstrap.Host().Library().Namespace("WEB").Namespace("ROBOTS"))
+		return lib.RegisterLib(bootstrap.Host().Library().Namespace("web").Namespace("robots"))
 	})
 }

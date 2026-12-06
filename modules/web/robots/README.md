@@ -1,13 +1,13 @@
-# WEB::ROBOTS Module
+# web::robots Module
 
-`github.com/MontFerret/contrib/modules/web/robots` registers robots.txt parsing and policy helpers under the `WEB::ROBOTS` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/web/robots` registers robots.txt parsing and policy helpers under the `web::robots` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `WEB::ROBOTS::PARSE`
-- `WEB::ROBOTS::ALLOWS`
-- `WEB::ROBOTS::MATCH`
-- `WEB::ROBOTS::SITEMAPS`
+- `web::robots::parse`
+- `web::robots::allows`
+- `web::robots::match`
+- `web::robots::sitemaps`
 
 ## Install
 
@@ -47,14 +47,14 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `WEB::ROBOTS::PARSE` | `WEB::ROBOTS::PARSE(text)` | `Object` | Parses raw robots.txt text into a plain Ferret object. |
-| `WEB::ROBOTS::ALLOWS` | `WEB::ROBOTS::ALLOWS(robots, path, userAgent?)` | `Boolean` | Returns whether the path is allowed for the effective user-agent group. |
-| `WEB::ROBOTS::MATCH` | `WEB::ROBOTS::MATCH(robots, path, userAgent?)` | `Object` | Returns rule-match details for debugging and inspection. |
-| `WEB::ROBOTS::SITEMAPS` | `WEB::ROBOTS::SITEMAPS(robots)` | `String[]` | Returns top-level sitemap declarations from the robots document. |
+| `web::robots::parse` | `web::robots::parse(text)` | `Object` | Parses raw robots.txt text into a plain Ferret object. |
+| `web::robots::allows` | `web::robots::allows(robots, path, userAgent?)` | `Boolean` | Returns whether the path is allowed for the effective user-agent group. |
+| `web::robots::match` | `web::robots::match(robots, path, userAgent?)` | `Object` | Returns rule-match details for debugging and inspection. |
+| `web::robots::sitemaps` | `web::robots::sitemaps(robots)` | `String[]` | Returns top-level sitemap declarations from the robots document. |
 
 ## Return Shapes
 
-`WEB::ROBOTS::PARSE` returns an object in this shape:
+`web::robots::parse` returns an object in this shape:
 
 ```json
 {
@@ -73,7 +73,7 @@ func main() {
 }
 ```
 
-`WEB::ROBOTS::MATCH` returns an object in this shape:
+`web::robots::match` returns an object in this shape:
 
 ```json
 {
@@ -91,30 +91,30 @@ func main() {
 ### Parse A robots.txt Document
 
 ```fql
-LET robots = WEB::ROBOTS::PARSE($text)
-RETURN robots.sitemaps
+let robots = web::robots::parse($text)
+return robots.sitemaps
 ```
 
 ### Check Path Access
 
 ```fql
-LET robots = WEB::ROBOTS::PARSE($text)
-RETURN WEB::ROBOTS::ALLOWS(robots, "/admin/users", "FerretBot")
+let robots = web::robots::parse($text)
+return web::robots::allows(robots, "/admin/users", "FerretBot")
 ```
 
 ### Inspect The Matching Rule
 
 ```fql
-LET robots = WEB::ROBOTS::PARSE($text)
-RETURN WEB::ROBOTS::MATCH(robots, "/catalog/item/1", "FerretBot")
+let robots = web::robots::parse($text)
+return web::robots::match(robots, "/catalog/item/1", "FerretBot")
 ```
 
 ### Return Declared Sitemap URLs
 
 ```fql
-LET robots = WEB::ROBOTS::PARSE($text)
-FOR sitemap IN WEB::ROBOTS::SITEMAPS(robots)
-  RETURN sitemap
+let robots = web::robots::parse($text)
+for sitemap in web::robots::sitemaps(robots)
+  return sitemap
 ```
 
 ## Behavior Notes
