@@ -1,0 +1,7 @@
+// Uppercase and mixed-case spellings remain supported alongside canonical lowercase.
+LET db = DB::SQLITE::OPEN({ memory: true })
+LET rows = QUERY `SELECT 1 AS value` IN db USING sql
+
+Db::Sqlite::Close(db)
+
+RETURN T::EQ(rows, [{ value: 1 }])

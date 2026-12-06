@@ -1,2 +1,2 @@
-// Package core implements SQLite handle behavior for the DB::SQLITE module.
+// Package core implements SQLite handle behavior for the db::sqlite module.
 package core

@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/sqlite
-namespace: DB::SQLITE
+namespace: db::sqlite
 version: 1.0.0-rc.16
-description: SQLite database handles under DB::SQLITE for Ferret.
+description: SQLite database handles under db::sqlite for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -24,10 +24,10 @@ categories:
   - databases
 exports:
   namespaces:
-    - name: DB::SQLITE
+    - name: db::sqlite
       functions:
-        - OPEN
-        - CLOSE
-        - BEGIN
-        - COMMIT
-        - ROLLBACK
+        - open
+        - close
+        - begin
+        - commit
+        - rollback

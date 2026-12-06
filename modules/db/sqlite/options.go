@@ -6,7 +6,7 @@ type options struct {
 	openPolicy core.OpenPolicy
 }
 
-// Option configures DB::SQLITE module registration.
+// Option configures db::sqlite module registration.
 type Option func(*options)
 
 func newOptions(opts []Option) options {
@@ -24,7 +24,7 @@ func newOptions(opts []Option) options {
 }
 
 // WithMemoryOnly disables file-backed SQLite databases for registered
-// DB::SQLITE::OPEN calls.
+// db::sqlite::open calls.
 func WithMemoryOnly() Option {
 	return func(opts *options) {
 		opts.openPolicy = core.MemoryOnlyOpenPolicy()

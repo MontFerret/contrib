@@ -6,14 +6,14 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// New returns the DB::SQLITE module, which registers lifecycle helpers for
+// New returns the db::sqlite module, which registers lifecycle helpers for
 // SQLite database handles on a Ferret host during bootstrap.
 func New(opts ...Option) module.Module {
 	o := newOptions(opts)
 
 	return sdk.NewModule("db/sqlite", func(bootstrap module.Bootstrap) error {
 		return lib.RegisterLib(
-			bootstrap.Host().Library().Namespace("DB").Namespace("SQLITE"),
+			bootstrap.Host().Library().Namespace("db").Namespace("sqlite"),
 			o.openPolicy,
 		)
 	})
