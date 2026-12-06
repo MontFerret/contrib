@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/xml
-namespace: XML
+namespace: xml
 version: 1.0.0-rc.18
-description: XML parsing, traversal, decoding, streaming, and encoding helpers under XML for Ferret.
+description: XML parsing, traversal, decoding, streaming, and encoding helpers under xml for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -24,12 +24,12 @@ categories:
   - serialization
 exports:
   namespaces:
-    - name: XML
+    - name: xml
       functions:
-        - ROOT
-        - TEXT
-        - CHILDREN
-        - ATTR
-        - DECODE
-        - DECODE_STREAM
-        - ENCODE
+        - root
+        - text
+        - children
+        - attr
+        - decode
+        - decode_stream
+        - encode

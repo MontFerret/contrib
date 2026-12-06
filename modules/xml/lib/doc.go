@@ -1,2 +1,2 @@
-// Package lib exposes the Ferret-facing XML:: functions.
+// Package lib exposes the Ferret-facing xml:: functions.
 package lib
