@@ -93,22 +93,22 @@ func TestModuleRunsManualClientCredentialsFlow(t *testing.T) {
 	)
 
 	output, err := collectResult(harness.Run(context.Background(), `
-		LET provider = SECURITY::OAUTH2::PROVIDER({
+		let provider = security::oauth2::provider({
 			tokenEndpoint: @tokenEndpoint,
 			insecureAllowHTTP: true
 		})
-		LET client = SECURITY::OAUTH2::CLIENT(provider, {
+		let client = security::oauth2::client(provider, {
 			clientID: "test-client",
 			clientSecret: "test-secret"
 		})
-		LET token = SECURITY::OAUTH2::CLIENT_CREDENTIALS(client, {
+		let token = security::oauth2::client_credentials(client, {
 			scope: ["users:read"]
 		})
-		RETURN {
+		return {
 			tokenType: token.tokenType,
 			scopes: token.scopes,
 			hasRefreshToken: token.hasRefreshToken,
-			header: SECURITY::OAUTH2::AUTH_HEADER(token)
+			header: security::oauth2::auth_header(token)
 		}
 	`))
 	if err != nil {

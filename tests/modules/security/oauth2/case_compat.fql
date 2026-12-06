@@ -1,0 +1,24 @@
+// Intentionally non-canonical spelling: uppercase and mixed-case namespace
+// and function names must resolve to the same lowercase registrations.
+USE SECURITY::OAUTH2 AS OAuth2
+
+LET upper = SECURITY::OAUTH2::PROVIDER({
+  tokenEndpoint: @lab.mock.api + "/oauth/token",
+  insecureAllowHTTP: true
+})
+LET mixed = Security::OAuth2::Provider({
+  tokenEndpoint: @lab.mock.api + "/oauth/token",
+  insecureAllowHTTP: true
+})
+LET client = OAuth2::Client(upper, {
+  clientID: "test-client",
+  clientSecret: "test-secret",
+  authMethod: "client_secret_post"
+})
+
+T::EQ(upper.tokenEndpoint, @lab.mock.api + "/oauth/token")
+T::EQ(mixed.tokenEndpoint, upper.tokenEndpoint)
+T::EQ(client.clientID, "test-client")
+T::EQ(client.authMethod, "client_secret_post")
+
+RETURN NONE
