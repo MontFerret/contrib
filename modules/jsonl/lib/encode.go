@@ -9,6 +9,10 @@ import (
 )
 
 // Encode converts a Ferret list of values to bounded JSON Lines text.
+//
+// @param records {Array<Any>} JSON values, including FQL subquery results.
+// @param options {Object?} Encoding options.
+// @return {String} Compact JSON Lines text.
 func Encode(ctx context.Context, args ...runtime.Value) (runtime.Value, error) {
 	if err := runtime.ValidateArgs(args, 1, 2); err != nil {
 		return nil, err
@@ -19,7 +23,14 @@ func Encode(ctx context.Context, args ...runtime.Value) (runtime.Value, error) {
 		return nil, runtime.TypeErrorOf(args[0], runtime.TypeList)
 	}
 
-	opts, err := sdk.DecodeArgOr(ctx, args, 1, core.DefaultEncodeOptions(), sdk.DisallowUnknownFields())
+	opts, err := sdk.DecodeArgOr(
+		ctx,
+		args,
+		1,
+		core.DefaultEncodeOptions(),
+		sdk.DisallowUnknownFields(),
+		sdk.DisallowNoneValues(),
+	)
 	if err != nil {
 		return nil, err
 	}

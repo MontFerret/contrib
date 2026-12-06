@@ -9,6 +9,10 @@ import (
 )
 
 // Decode accepts UTF-8 String or Binary input and returns an eager array.
+//
+// @param input {String|Binary} UTF-8 JSON Lines content.
+// @param options {Object?} Decode options.
+// @return {Array<Any>} Decoded JSON values.
 func Decode(ctx context.Context, args ...runtime.Value) (runtime.Value, error) {
 	if err := runtime.ValidateArgs(args, 1, 2); err != nil {
 		return nil, err
@@ -18,7 +22,14 @@ func Decode(ctx context.Context, args ...runtime.Value) (runtime.Value, error) {
 		return nil, &core.Error{Op: "decode", Err: err}
 	}
 
-	opts, err := sdk.DecodeArgOr(ctx, args, 1, core.DefaultDecodeOptions(), sdk.DisallowUnknownFields())
+	opts, err := sdk.DecodeArgOr(
+		ctx,
+		args,
+		1,
+		core.DefaultDecodeOptions(),
+		sdk.DisallowUnknownFields(),
+		sdk.DisallowNoneValues(),
+	)
 	if err != nil {
 		return nil, err
 	}
