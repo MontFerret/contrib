@@ -1,2 +1,2 @@
-// Package lib adapts DOCUMENT::PDF core values to Ferret functions.
+// Package lib adapts document::pdf core values to Ferret functions.
 package lib

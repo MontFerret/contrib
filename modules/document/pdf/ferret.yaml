@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/pdf
-namespace: DOCUMENT::PDF
+namespace: document::pdf
 version: 1.0.0-rc.12
-description: Read-only PDF document handles under DOCUMENT::PDF for Ferret.
+description: Read-only PDF document handles under document::pdf for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,6 +23,6 @@ categories:
   - files
 exports:
   namespaces:
-    - name: DOCUMENT::PDF
+    - name: document::pdf
       functions:
-        - OPEN
+        - open
