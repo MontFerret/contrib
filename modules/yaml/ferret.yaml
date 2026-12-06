@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/yaml
-namespace: YAML
+namespace: yaml
 version: 1.0.0-rc.18
-description: YAML decoding and encoding helpers under YAML for Ferret.
+description: YAML decoding and encoding helpers under yaml for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -23,8 +23,8 @@ categories:
   - serialization
 exports:
   namespaces:
-    - name: YAML
+    - name: yaml
       functions:
-        - DECODE
-        - DECODE_ALL
-        - ENCODE
+        - decode
+        - decode_all
+        - encode

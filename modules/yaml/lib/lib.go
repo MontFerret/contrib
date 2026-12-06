@@ -10,8 +10,8 @@ import (
 func RegisterLib(ns runtime.Namespace) error {
 	return sdk.RegisterFunctions(
 		ns,
-		sdk.Func("DECODE", Decode),
-		sdk.Func("DECODE_ALL", DecodeAll),
-		sdk.Func("ENCODE", Encode),
+		sdk.Func("decode", Decode),
+		sdk.Func("decode_all", DecodeAll),
+		sdk.Func("encode", Encode),
 	)
 }
