@@ -18,10 +18,10 @@ filesystem path. The host may deny any operation through its filesystem policy.
 ## List
 
 ```fql
-RETURN ARCHIVE::LIST("release.zip")
+return archive::list("release.zip")
 ```
 
-`LIST(source, options?)` accepts `format: "auto" | "zip" | "tar" | "tar.gz" |
+`list(source, options?)` accepts `format: "auto" | "zip" | "tar" | "tar.gz" |
 "tgz"`. Auto detection checks the source suffix and then a bounded content
 probe. Results include the entry name, sizes, permission mode, modification
 time, type flags, link target when available, and normalized format.
@@ -36,7 +36,7 @@ time, type flags, link target when available, and normalized format.
     isDir: false,
     isRegular: true,
     isSymlink: false,
-    linkName: NONE,
+    linkName: none,
     format: "zip"
 }
 ```
@@ -48,13 +48,13 @@ present and `NONE` otherwise. TAR hardlinks use `linkName` and report both
 ## Read
 
 ```fql
-LET manifest = ARCHIVE::READ("package.zip", "manifest.json", {
+let manifest = archive::read("package.zip", "manifest.json", {
     as: "string"
 })
-RETURN JSON::PARSE(manifest)
+return json::parse(manifest)
 ```
 
-`READ(source, name, options?)` reads the first matching regular entry.
+`read(source, name, options?)` reads the first matching regular entry.
 
 - `as` is `binary` (default) or `string`.
 - `missing` is `error` (default) or `none`.
@@ -63,7 +63,7 @@ RETURN JSON::PARSE(manifest)
 ## Extract
 
 ```fql
-RETURN ARCHIVE::EXTRACT("site.tar.gz", "dist", {
+return archive::extract("site.tar.gz", "dist", {
     overwrite: false,
     createDirs: true,
     include: ["public", "public/*"],
@@ -101,7 +101,7 @@ recursive wildcard. Filtered entries are omitted from results.
     size: 4210,
     isDir: false,
     skipped: false,
-    reason: NONE
+    reason: none
 }
 ```
 
