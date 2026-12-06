@@ -1,12 +1,12 @@
-# WEB::SITEMAP Module
+# web::sitemap Module
 
-`github.com/MontFerret/contrib/modules/web/sitemap` registers sitemap discovery helpers under the `WEB::SITEMAP` namespace for Ferret hosts.
+`github.com/MontFerret/contrib/modules/web/sitemap` registers sitemap discovery helpers under the `web::sitemap` namespace for Ferret hosts.
 
 The module exposes these functions:
 
-- `WEB::SITEMAP::FETCH`
-- `WEB::SITEMAP::URLS`
-- `WEB::SITEMAP::STREAM`
+- `web::sitemap::fetch`
+- `web::sitemap::urls`
+- `web::sitemap::stream`
 
 ## Install
 
@@ -46,13 +46,13 @@ func main() {
 
 | Function | Signature | Returns | Notes |
 | --- | --- | --- | --- |
-| `WEB::SITEMAP::FETCH` | `WEB::SITEMAP::FETCH(url, opts?)` | `Object` | Fetches and parses a single sitemap document. Returns either a `urlset` or `sitemapindex` object. |
-| `WEB::SITEMAP::URLS` | `WEB::SITEMAP::URLS(url, opts?)` | `Object[]` | Fetches a sitemap tree and returns flattened URL entries. |
-| `WEB::SITEMAP::STREAM` | `WEB::SITEMAP::STREAM(url, opts?)` | `Iterator<Object>` | Lazily fetches and expands sitemap trees. |
+| `web::sitemap::fetch` | `web::sitemap::fetch(url, opts?)` | `Object` | Fetches and parses a single sitemap document. Returns either a `urlset` or `sitemapindex` object. |
+| `web::sitemap::urls` | `web::sitemap::urls(url, opts?)` | `Object[]` | Fetches a sitemap tree and returns flattened URL entries. |
+| `web::sitemap::stream` | `web::sitemap::stream(url, opts?)` | `Iterator<Object>` | Lazily fetches and expands sitemap trees. |
 
 ## Return Shapes
 
-`WEB::SITEMAP::FETCH` returns one of these document shapes:
+`web::sitemap::fetch` returns one of these document shapes:
 
 ```json
 {
@@ -81,7 +81,7 @@ func main() {
 }
 ```
 
-`WEB::SITEMAP::URLS` and `WEB::SITEMAP::STREAM` yield URL entry objects in this shape:
+`web::sitemap::urls` and `web::sitemap::stream` yield URL entry objects in this shape:
 
 ```json
 {
@@ -114,36 +114,36 @@ When `recursive` is `false`, `URLS` and `STREAM` return no URL entries for sitem
 ### Inspect A Sitemap Document
 
 ```fql
-RETURN WEB::SITEMAP::FETCH("https://example.com/sitemap.xml")
+return web::sitemap::fetch("https://example.com/sitemap.xml")
 ```
 
 ### Return All Discovered URLs
 
 ```fql
-FOR page IN WEB::SITEMAP::STREAM("https://example.com/sitemap.xml")
-  RETURN page.loc
+for page in web::sitemap::stream("https://example.com/sitemap.xml")
+  return page.loc
 ```
 
 ### Filter URLs From A Sitemap Tree
 
 ```fql
-FOR page IN WEB::SITEMAP::URLS("https://example.com/sitemap.xml")
-  FILTER CONTAINS(page.loc, "/blog/")
-  RETURN page
+for page in web::sitemap::urls("https://example.com/sitemap.xml")
+  filter contains(page.loc, "/blog/")
+  return page
 ```
 
 ### Limit Large Sitemap Traversals
 
 ```fql
-FOR page IN WEB::SITEMAP::STREAM(
+for page in web::sitemap::stream(
   "https://example.com/sitemap.xml",
   {
     headers: { "User-Agent": "Ferret/2" },
     maxDepth: 4
   }
 )
-  LIMIT 100
-  RETURN page.loc
+  limit 100
+  return page.loc
 ```
 
 ## Behavior Notes

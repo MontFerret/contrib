@@ -9,7 +9,7 @@ import (
 
 func TestRegisterLib(t *testing.T) {
 	library := runtime.NewLibrary()
-	if err := RegisterLib(library.Namespace("WEB").Namespace("SITEMAP")); err != nil {
+	if err := RegisterLib(library.Namespace("web").Namespace("sitemap")); err != nil {
 		t.Fatalf("unexpected registration error: %v", err)
 	}
 
@@ -19,9 +19,9 @@ func TestRegisterLib(t *testing.T) {
 	}
 
 	expected := []string{
-		"WEB::SITEMAP::FETCH",
-		"WEB::SITEMAP::STREAM",
-		"WEB::SITEMAP::URLS",
+		"web::sitemap::fetch",
+		"web::sitemap::stream",
+		"web::sitemap::urls",
 	}
 
 	if funcs.Size() != len(expected) {
