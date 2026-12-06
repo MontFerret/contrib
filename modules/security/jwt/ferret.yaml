@@ -1,8 +1,8 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/jwt
-namespace: SECURITY::JWT
+namespace: security::jwt
 version: 1.0.0-rc.16
-description: JWT token signing, verification, inspection, and key helpers under SECURITY::JWT for Ferret.
+description: JWT token signing, verification, inspection, and key helpers under security::jwt for Ferret.
 license: Apache-2.0
 authors:
   - name: MontFerret Authors
@@ -25,11 +25,11 @@ categories:
   - authentication
 exports:
   namespaces:
-    - name: SECURITY::JWT
+    - name: security::jwt
       functions:
-        - INSPECT
-        - VERIFY
-        - SIGN
-        - HMAC_KEY
-        - PUBLIC_KEY
-        - PRIVATE_KEY
+        - inspect
+        - verify
+        - sign
+        - hmac_key
+        - public_key
+        - private_key

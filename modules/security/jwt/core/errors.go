@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strings"
 )
 
 const (
@@ -45,13 +46,13 @@ func (e *Error) Unwrap() error {
 	return e.Err
 }
 
-// OperationError wraps an error with SECURITY::JWT operation context.
+// OperationError wraps an error with security::jwt operation context.
 func OperationError(operation string, err error) error {
 	if err == nil {
 		return nil
 	}
 
-	return fmt.Errorf("SECURITY::JWT %s failed: %w", operation, err)
+	return fmt.Errorf("security::jwt %s failed: %w", strings.ToLower(operation), err)
 }
 
 // NewInvalidKeyError creates a new error indicating an invalid key with a specific error message.

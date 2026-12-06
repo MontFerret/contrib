@@ -8,7 +8,7 @@ type options struct {
 	maxTokenSize int
 }
 
-// Option configures SECURITY::JWT module registration.
+// Option configures security::jwt module registration.
 type Option func(*options)
 
 func newOptions(opts []Option) options {

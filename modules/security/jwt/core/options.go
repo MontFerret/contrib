@@ -7,7 +7,7 @@ import (
 	"github.com/MontFerret/ferret/v2/pkg/sdk"
 )
 
-// VerifyOptions configures SECURITY::JWT::VERIFY.
+// VerifyOptions configures security::jwt::verify.
 type VerifyOptions struct {
 	Algorithms []string `json:"algorithms"`
 	Issuer     string   `json:"issuer"`
@@ -19,7 +19,7 @@ type VerifyOptions struct {
 	MaxAge     int64    `json:"max_age"`
 }
 
-// SignOptions configures SECURITY::JWT::SIGN.
+// SignOptions configures security::jwt::sign.
 type SignOptions struct {
 	Audience  any            `json:"audience"`
 	Header    map[string]any `json:"header"`
