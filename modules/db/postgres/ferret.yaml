@@ -1,7 +1,7 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/postgres
 namespace: db::postgres
-version: 1.0.0-rc.13
+version: 1.0.0-rc.14
 description: Postgres database handles under db::postgres for Ferret.
 license: Apache-2.0
 authors:

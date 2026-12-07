@@ -1,7 +1,7 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/jsonl
 namespace: jsonl
-version: 0.1.0
+version: 1.0.0-rc.1
 description: Bounded JSON Lines encoding and decoding for Ferret.
 license: Apache-2.0
 authors:

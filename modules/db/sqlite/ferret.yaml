@@ -1,7 +1,7 @@
 $schema: https://schemas.ferretlang.org/module/v1.json
 name: montferret/sqlite
 namespace: db::sqlite
-version: 1.0.0-rc.16
+version: 1.0.0-rc.17
 description: SQLite database handles under db::sqlite for Ferret.
 license: Apache-2.0
 authors:
