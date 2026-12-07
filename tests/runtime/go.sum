@@ -16,8 +16,8 @@ github.com/MontFerret/cssx v0.2.0 h1:De0C6Irbg+qgFPXgWmPpVnwD4RRYUBQSbIYFTUVCNWU
 github.com/MontFerret/cssx v0.2.0/go.mod h1:fmGtRUNVaeJYpiPSDlNIbbYzb3+K8NxmNmJOYqlHATU=
 github.com/MontFerret/ferret/v2 v2.0.0-alpha.64 h1:V6+AYY6xeO4c/bJeBRZgj8a6Y0e3qSYtXS7LvJM1wgk=
 github.com/MontFerret/ferret/v2 v2.0.0-alpha.64/go.mod h1:RrI4/RRlZHvhsz28GBUDl3CbgrkJ0KuRjDBp1tS6SqM=
-github.com/MontFerret/wire v1.0.0-alpha.5 h1:UsMrtQ2Le8uyz8n71H1ELv16uwGXwKGlMzsSP1RmvIk=
-github.com/MontFerret/wire v1.0.0-alpha.5/go.mod h1:jzCjXY3SEAC//WZasLJEo3hMAJJrANbnIAbdcn4hWdA=
+github.com/MontFerret/wire v1.0.0-alpha.6 h1:G3bbYEX9FwsHT7avCz6I7FG4Lg309bDV6utuPLJRdCw=
+github.com/MontFerret/wire v1.0.0-alpha.6/go.mod h1:B8C+kHu30kiukiWc80hjse0eF+L//leiF25XxlzuMBI=
 github.com/PuerkitoBio/goquery v1.13.0 h1:mqHbjD7Jmnul4DTR24LKTjo1uUmHUh072kteGV+xpFM=
 github.com/PuerkitoBio/goquery v1.13.0/go.mod h1:Hip5mdBL8K2wEGKJdr27sRaNwIdDajmCwB/ExUPwW+g=
 github.com/andybalholm/cascadia v1.3.5 h1:RLjq12WJy58dN6eCIQrz0bAGZkztHWsEPFxP53Y7Ms8=

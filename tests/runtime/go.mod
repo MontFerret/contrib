@@ -23,7 +23,7 @@ require (
 	github.com/MontFerret/contrib/modules/xml v1.0.0-rc.17
 	github.com/MontFerret/contrib/modules/yaml v1.0.0-rc.15
 	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
-	github.com/MontFerret/wire v1.0.0-alpha.5
+	github.com/MontFerret/wire v1.0.0-alpha.6
 	github.com/rs/zerolog v1.35.1
 	google.golang.org/grpc v1.84.0
 )
