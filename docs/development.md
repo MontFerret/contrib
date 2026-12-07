@@ -38,7 +38,7 @@ Put the CI-pinned Ferret Lab version on your `PATH`, build the Wire test
 runtime, then run a suite:
 
 ```sh
-go install github.com/MontFerret/lab/v2@v2.0.0-alpha.37
+go install github.com/MontFerret/lab/v2@v2.0.0-alpha.39
 make build-cli
 make test-integration db/sqlite
 ```
