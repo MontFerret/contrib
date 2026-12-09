@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
@@ -68,6 +69,13 @@ func runtimeValueToSQLParam(value runtime.Value) (any, error) {
 	case runtime.Binary:
 		out := make([]byte, len(val))
 		copy(out, val)
+
+		return out, nil
+	case runtime.DateTime:
+		out, ok := val.Unwrap().(time.Time)
+		if !ok {
+			return nil, fmt.Errorf("unsupported datetime param value %T", val.Unwrap())
+		}
 
 		return out, nil
 	default:
