@@ -85,6 +85,76 @@ func TestDateTimeDriverRoundTrip(t *testing.T) {
 	}
 }
 
+func TestDefaultDateTimeDriverRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME)")
+
+	want := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+	date := runtime.NewDateTime(want)
+	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?)", date)
+	rows := queryRowsForTest(t, ctx, db, "SELECT d FROM dates WHERE d = ?", date)
+	assertArrayLen(t, ctx, rows, 1)
+
+	row := mustObjectAt(t, ctx, rows, 0)
+	assertDateTime(t, objectField(t, ctx, row, "d"), want)
+}
+
+func TestDefaultDateTimeDriverStringFallback(t *testing.T) {
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME)")
+
+	want := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.FixedZone("Custom Zone", 19800))
+	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?)", runtime.NewDateTime(want))
+	rows := queryRowsForTest(t, ctx, db, "SELECT d FROM dates")
+	assertArrayLen(t, ctx, rows, 1)
+
+	row := mustObjectAt(t, ctx, rows, 0)
+	if got := objectField(t, ctx, row, "d"); got != runtime.NewString(want.String()) {
+		t.Fatalf("expected unparsed default time string %q, got %T %v", want.String(), got, got)
+	}
+}
+
+func TestDefaultDateTimeDriverStoresTimeNowString(t *testing.T) {
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME, raw TEXT)")
+
+	now := time.Now()
+	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?, ?)", runtime.NewDateTime(now), runtime.NewDateTime(now))
+	rows := queryRowsForTest(t, ctx, db, "SELECT d, raw FROM dates")
+	assertArrayLen(t, ctx, rows, 1)
+
+	row := mustObjectAt(t, ctx, rows, 0)
+	assertDateTime(t, objectField(t, ctx, row, "d"), now)
+	if got := objectField(t, ctx, row, "raw"); got != runtime.NewString(now.String()) {
+		t.Fatalf("expected stored time.Time.String() %q, got %T %v", now.String(), got, got)
+	}
+}
+
+func TestDefaultDateTimeDriverMonotonicSuffixEquality(t *testing.T) {
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME, raw TEXT)")
+
+	// This fixed UTC value isolates monotonic-suffix parsing from the machine's local timezone.
+	const stored = "2026-01-02 03:04:05.123456789 +0000 UTC m=+123.456789012"
+	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?, ?)", runtime.String(stored), runtime.String(stored))
+	rows := queryRowsForTest(t, ctx, db, "SELECT d, raw FROM dates")
+	assertArrayLen(t, ctx, rows, 1)
+
+	row := mustObjectAt(t, ctx, rows, 0)
+	decoded := objectField(t, ctx, row, "d")
+	assertDateTime(t, decoded, time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC))
+	if got := objectField(t, ctx, row, "raw"); got != runtime.NewString(stored) {
+		t.Fatalf("expected original stored text %q, got %T %v", stored, got, got)
+	}
+
+	matches := queryRowsForTest(t, ctx, db, "SELECT d FROM dates WHERE d = ?", decoded)
+	assertArrayLen(t, ctx, matches, 0)
+}
+
 func assertDateTime(t *testing.T, value runtime.Value, want time.Time) {
 	t.Helper()
 

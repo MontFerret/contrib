@@ -1,3 +1,12 @@
+let defaultDb = db::sqlite::open({ memory: true })
+let defaultCreate = query one "CREATE TABLE dates (d DATETIME)" in defaultDb using sql_exec
+let defaultDate = datetime::parse("2026-01-02T03:04:05.123456789Z")
+let defaultInsert = query one "INSERT INTO dates VALUES (?)" in defaultDb using sql_exec with { params: [defaultDate] }
+let defaultRow = query one "SELECT d FROM dates WHERE d = ?" in defaultDb using sql with { params: [defaultDate] }
+t::eq(defaultRow.d, defaultDate)
+t::eq(datetime::hour(defaultRow.d), 3)
+let defaultClosed = db::sqlite::close(defaultDb)
+
 let db = db::sqlite::open({ uri: "file:dates?mode=memory&_time_format=sqlite" })
 let create = query one `
   CREATE TABLE dates (d DATE, dt DATETIME, ts TIMESTAMP, txt TEXT, absent DATETIME)
