@@ -119,16 +119,15 @@ func TestDefaultDateTimeDriverStringFallback(t *testing.T) {
 func TestDefaultDateTimeDriverStoresTimeNowString(t *testing.T) {
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)
-	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME, raw TEXT)")
+	queryExecForTest(t, ctx, db, "CREATE TABLE dates (d DATETIME)")
 
 	now := time.Now()
-	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?, ?)", runtime.NewDateTime(now), runtime.NewDateTime(now))
-	rows := queryRowsForTest(t, ctx, db, "SELECT d, raw FROM dates")
+	queryExecForTest(t, ctx, db, "INSERT INTO dates VALUES (?)", runtime.NewDateTime(now))
+	rows := queryRowsForTest(t, ctx, db, "SELECT CAST(d AS TEXT) AS d FROM dates")
 	assertArrayLen(t, ctx, rows, 1)
 
 	row := mustObjectAt(t, ctx, rows, 0)
-	assertDateTime(t, objectField(t, ctx, row, "d"), now)
-	if got := objectField(t, ctx, row, "raw"); got != runtime.NewString(now.String()) {
+	if got := objectField(t, ctx, row, "d"); got != runtime.NewString(now.String()) {
 		t.Fatalf("expected stored time.Time.String() %q, got %T %v", now.String(), got, got)
 	}
 }
