@@ -1,0 +1,38 @@
+let defaultDb = db::sqlite::open({ memory: true })
+let defaultCreate = query one "CREATE TABLE dates (d DATETIME)" in defaultDb using sql_exec
+let defaultDate = datetime::parse("2026-01-02T03:04:05.123456789Z")
+let defaultInsert = query one "INSERT INTO dates VALUES (?)" in defaultDb using sql_exec with { params: [defaultDate] }
+let defaultRow = query one "SELECT d FROM dates WHERE d = ?" in defaultDb using sql with { params: [defaultDate] }
+t::eq(defaultRow.d, defaultDate)
+t::eq(datetime::hour(defaultRow.d), 3)
+let defaultClosed = db::sqlite::close(defaultDb)
+
+let db = db::sqlite::open({ uri: "file:dates?mode=memory&_time_format=sqlite" })
+let create = query one `
+  CREATE TABLE dates (d DATE, dt DATETIME, ts TIMESTAMP, txt TEXT, absent DATETIME)
+` in db using sql_exec
+
+let insertLiteral = query one `
+  INSERT INTO dates VALUES ('2026-01-02', '2026-01-02 03:04:05', '2026-01-02 03:04:05', '2026-01-02', NULL)
+` in db using sql_exec
+
+let literal = query one "SELECT * FROM dates" in db using sql
+t::eq(literal.d, datetime::parse("2026-01-02T00:00:00Z"))
+t::eq(literal.dt, datetime::parse("2026-01-02T03:04:05Z"))
+t::eq(literal.ts, literal.dt)
+t::eq(literal.txt, "2026-01-02")
+t::eq(literal.absent, NONE)
+
+let date = datetime::parse("2026-01-02T03:04:05.123456789+05:30")
+let insertDate = query one "INSERT INTO dates (d, dt, ts) VALUES (?, ?, ?)" in db using sql_exec with {
+  params: [date, date, date]
+}
+
+let result = query one "SELECT d, dt, ts FROM dates WHERE ts = ?" in db using sql with {
+  params: [date]
+}
+
+t::eq(datetime::hour(result.d), 3)
+t::eq(result.d, date)
+t::eq(result.dt, date)
+return t::eq(result.ts, date)

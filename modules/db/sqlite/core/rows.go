@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
@@ -85,6 +86,8 @@ func sqlValueToRuntime(value any) (runtime.Value, error) {
 		return runtime.NewString(val), nil
 	case bool:
 		return runtime.NewBoolean(val), nil
+	case time.Time:
+		return runtime.NewDateTime(val), nil
 	case []byte:
 		out := make([]byte, len(val))
 		copy(out, val)
