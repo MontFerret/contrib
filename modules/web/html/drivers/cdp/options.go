@@ -61,6 +61,7 @@ func WithOptions(options ...drivers.Option) Option {
 	}
 }
 
+// WithAddress selects an HTTP(S) discovery URL or a browser-level WS(S) endpoint.
 func WithAddress(address string) Option {
 	return func(opts *Options) {
 		if address != "" {
@@ -139,7 +140,17 @@ func WithNoCompression() Option {
 	}
 }
 
+func isWebSocketAddress(address string) bool {
+	scheme, _, found := strings.Cut(address, ":")
+
+	return found && (strings.EqualFold(scheme, "ws") || strings.EqualFold(scheme, "wss"))
+}
+
 func normalizeAddress(address string) string {
+	if isWebSocketAddress(address) {
+		return address
+	}
+
 	parsed, err := url.Parse(address)
 	if err != nil || parsed.Host == "" {
 		return address
