@@ -265,10 +265,10 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)
-	state := &blockingSQLiteQuery{
-		entered: make(chan struct{}),
-		release: make(chan struct{}),
-	}
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	state := &blockingSQLiteQuery{entered: make(chan struct{}), release: make(chan struct{})}
 	blockingSQLiteQueries.Store(int64(170), state)
 	defer func() {
 		state.releaseOnce.Do(func() {
@@ -286,7 +286,7 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 
 	result := make(chan error, 1)
 	go func() {
-		_, err := tx.Query(ctx, runtime.Query{
+		_, err := tx.Query(txCtx, runtime.Query{
 			Kind:       runtime.NewString("sql"),
 			Expression: runtime.NewString(`SELECT ferret_test_blocking_query(170)`),
 		})
@@ -300,6 +300,12 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 	}
 
 	cancel()
+	select {
+	case <-txCtx.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("transaction context cancellation was not observed")
+	}
+
 	state.releaseOnce.Do(func() {
 		close(state.release)
 	})
@@ -319,7 +325,11 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 		t.Fatal("transaction cleanup did not finish after in-flight cancellation")
 	}
 
-	queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
+		t.Fatalf("expected the original row after transaction cancellation, got %v", got)
+	}
 }
 
 func TestSharedURIMemoryDatabase(t *testing.T) {
