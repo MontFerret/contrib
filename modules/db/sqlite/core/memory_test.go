@@ -5,11 +5,51 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
+	"modernc.org/sqlite"
 )
+
+type blockingSQLiteQuery struct {
+	entered     chan struct{}
+	release     chan struct{}
+	enteredOnce sync.Once
+	releaseOnce sync.Once
+}
+
+var (
+	blockingSQLiteQueryRegistration sync.Once
+	blockingSQLiteQueryError        error
+	blockingSQLiteQueries           sync.Map
+)
+
+func installBlockingSQLiteQuery(t *testing.T) {
+	t.Helper()
+
+	blockingSQLiteQueryRegistration.Do(func() {
+		blockingSQLiteQueryError = sqlite.RegisterScalarFunction("ferret_test_blocking_query", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			queryID := args[0].(int64)
+			stateValue, ok := blockingSQLiteQueries.Load(queryID)
+			if !ok {
+				return nil, errors.New("blocking SQLite query state not found")
+			}
+
+			state := stateValue.(*blockingSQLiteQuery)
+			state.enteredOnce.Do(func() {
+				close(state.entered)
+			})
+			<-state.release
+
+			return int64(1), nil
+		})
+	})
+	if blockingSQLiteQueryError != nil {
+		t.Fatalf("register blocking SQLite query function: %v", blockingSQLiteQueryError)
+	}
+}
 
 func TestPrivateMemoryDatabasesAreIsolated(t *testing.T) {
 	t.Parallel()
@@ -128,13 +168,158 @@ func TestPrivateMemoryConnectionLossDoesNotOpenReplacement(t *testing.T) {
 		t.Fatalf("expected injected bad connection, got %v", err)
 	}
 
+	for range 3 {
+		_, err = db.Query(ctx, runtime.Query{
+			Kind:       runtime.NewString("sql"),
+			Expression: runtime.NewString(`SELECT name FROM users`),
+		})
+		if !errors.Is(err, sql.ErrConnDone) && !errors.Is(err, errMemoryHandleUnusable) {
+			t.Fatalf("expected unavailable dedicated connection error, got %v", err)
+		}
+
+		_, err = db.Begin(ctx)
+		if !errors.Is(err, errMemoryHandleUnusable) {
+			t.Fatalf("expected begin to reject the lost dedicated connection, got %v", err)
+		}
+	}
+
+	if got := db.db.Stats().OpenConnections; got != 0 {
+		t.Fatalf("expected the lost connection not to be replaced, got %d open connections", got)
+	}
+}
+
+func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	if _, err := db.memoryConn.ExecContext(ctx, `BEGIN`); err != nil {
+		t.Fatalf("start conflicting transaction: %v", err)
+	}
+
+	if _, err := db.Begin(ctx); err == nil {
+		t.Fatal("expected begin to fail while SQLite already has a transaction")
+	}
+	if db.activeTx != nil {
+		t.Fatal("failed begin left a transaction reservation")
+	}
+
+	if _, err := db.memoryConn.ExecContext(ctx, `ROLLBACK`); err != nil {
+		t.Fatalf("clear conflicting transaction: %v", err)
+	}
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin failed after the earlier begin error: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("rollback after recovered begin failed: %v", err)
+	}
+}
+
+func TestPrivateMemoryCommitFailureLeavesHandleTerminal(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `PRAGMA foreign_keys = ON`)
+	queryExecForTest(t, ctx, db, `CREATE TABLE parents (id INTEGER PRIMARY KEY)`)
+	queryExecForTest(t, ctx, db, `CREATE TABLE children (parent_id INTEGER REFERENCES parents(id) DEFERRABLE INITIALLY DEFERRED)`)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+	queryExecForTest(t, ctx, tx, `INSERT INTO children(parent_id) VALUES (42)`)
+
+	err = tx.Commit()
+	if err == nil {
+		t.Fatal("expected deferred foreign-key commit to fail")
+	}
+	if db.activeTx != nil {
+		t.Fatal("failed commit left a transaction reservation")
+	}
+
 	_, err = db.Query(ctx, runtime.Query{
 		Kind:       runtime.NewString("sql"),
-		Expression: runtime.NewString(`SELECT name FROM users`),
+		Expression: runtime.NewString(`SELECT 1`),
 	})
-	if !errors.Is(err, sql.ErrConnDone) {
-		t.Fatalf("expected invalid dedicated connection error, got %v", err)
+	if !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected failed commit to leave the private handle terminal, got %v", err)
 	}
+
+	if err := db.Close(); err != nil {
+		t.Fatalf("close after injected commit failure: %v", err)
+	}
+	if got := db.db.Stats().OpenConnections; got != 0 {
+		t.Fatalf("expected commit failure cleanup to close the connection, got %d", got)
+	}
+}
+
+func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *testing.T) {
+	t.Parallel()
+
+	installBlockingSQLiteQuery(t)
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	state := &blockingSQLiteQuery{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	blockingSQLiteQueries.Store(int64(170), state)
+	defer func() {
+		state.releaseOnce.Do(func() {
+			close(state.release)
+		})
+		blockingSQLiteQueries.Delete(int64(170))
+	}()
+
+	txCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tx, err := db.Begin(txCtx)
+	if err != nil {
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+
+	result := make(chan error, 1)
+	go func() {
+		_, err := tx.Query(ctx, runtime.Query{
+			Kind:       runtime.NewString("sql"),
+			Expression: runtime.NewString(`SELECT ferret_test_blocking_query(170)`),
+		})
+		result <- err
+	}()
+
+	select {
+	case <-state.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("SQLite query did not enter its blocking function")
+	}
+
+	cancel()
+	state.releaseOnce.Do(func() {
+		close(state.release)
+	})
+
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected in-flight transaction query cancellation, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight query did not return after transaction cancellation")
+	}
+
+	select {
+	case <-tx.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("transaction cleanup did not finish after in-flight cancellation")
+	}
+
+	queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
 }
 
 func TestSharedURIMemoryDatabase(t *testing.T) {

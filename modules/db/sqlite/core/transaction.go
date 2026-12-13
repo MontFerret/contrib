@@ -44,7 +44,16 @@ func (t *Transaction) Query(ctx context.Context, q runtime.Query) (runtime.List,
 		return nil, err
 	}
 
-	result, err := querySQL(ctx, "QUERY", tx, q)
+	queryCtx := ctx
+	cancel := func() {}
+	if t.lifetimeCtx != nil {
+		queryCtx, cancel = context.WithCancel(ctx)
+		stop := context.AfterFunc(t.lifetimeCtx, cancel)
+		defer stop()
+	}
+	defer cancel()
+
+	result, err := querySQL(queryCtx, "QUERY", tx, q)
 	t.parent.recordMemoryConnectionError(err)
 
 	return result, err

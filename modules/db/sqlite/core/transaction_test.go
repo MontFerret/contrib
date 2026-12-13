@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -141,6 +142,49 @@ func TestPrivateMemoryTransactionContextCancellationReleasesOwnership(t *testing
 	}
 }
 
+func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+
+	injectedErr := errors.New("injected rollback completion failure")
+	err = tx.finish("ROLLBACK", func(sqlTx *sql.Tx) error {
+		if err := sqlTx.Rollback(); err != nil {
+			return err
+		}
+
+		return injectedErr
+	})
+	if !errors.Is(err, injectedErr) {
+		t.Fatalf("expected injected rollback failure, got %v", err)
+	}
+	if db.activeTx != nil {
+		t.Fatal("failed rollback left a transaction reservation")
+	}
+
+	_, err = db.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	})
+	if !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected failed rollback to leave the private handle terminal, got %v", err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatalf("close after injected rollback failure: %v", err)
+	}
+	if got := db.db.Stats().OpenConnections; got != 0 {
+		t.Fatalf("expected rollback failure cleanup to close the connection, got %d", got)
+	}
+}
+
 func TestPrivateMemoryCloseInvalidatesActiveTransactionAndIsIdempotent(t *testing.T) {
 	t.Parallel()
 
@@ -183,7 +227,9 @@ func TestPrivateMemoryConcurrentBeginQueryCommitAndClose(t *testing.T) {
 	db := openMemoryDB(t, ctx)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
 
-	tx, err := db.Begin(ctx)
+	txCtx, cancelTx := context.WithCancel(ctx)
+	defer cancelTx()
+	tx, err := db.Begin(txCtx)
 	if err != nil {
 		t.Fatalf("unexpected begin error: %v", err)
 	}
@@ -200,7 +246,11 @@ func TestPrivateMemoryConcurrentBeginQueryCommitAndClose(t *testing.T) {
 			Kind:       runtime.NewString("sql"),
 			Expression: runtime.NewString(`SELECT name FROM users`),
 		})
-		if err != nil && !errors.Is(err, errConnectionClosed) && !errors.Is(err, errParentClosed) && !errors.Is(err, errMemoryParentQueryDuringTransaction) {
+		if err != nil &&
+			!errors.Is(err, context.Canceled) &&
+			!errors.Is(err, errConnectionClosed) &&
+			!errors.Is(err, errParentClosed) &&
+			!errors.Is(err, errMemoryParentQueryDuringTransaction) {
 			results <- err
 
 			return
@@ -233,7 +283,7 @@ func TestPrivateMemoryConcurrentBeginQueryCommitAndClose(t *testing.T) {
 	go func() {
 		<-start
 		err := tx.Commit()
-		if errors.Is(err, errParentClosed) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, errParentClosed) {
 			err = nil
 		}
 
@@ -245,12 +295,18 @@ func TestPrivateMemoryConcurrentBeginQueryCommitAndClose(t *testing.T) {
 		results <- db.Close()
 	}()
 
+	go func() {
+		<-start
+		cancelTx()
+		results <- nil
+	}()
+
 	close(start)
 
 	timeout := time.NewTimer(3 * time.Second)
 	defer timeout.Stop()
 
-	for range 4 {
+	for range 5 {
 		select {
 		case err := <-results:
 			if err != nil {

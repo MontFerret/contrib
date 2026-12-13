@@ -13,17 +13,17 @@ import (
 
 // Connection is an opaque SQLite database handle exposed to Ferret.
 type Connection struct {
-	db                *sql.DB
-	memoryConn        *sql.Conn
-	memoryGate        chan struct{}
-	txs               map[*Transaction]struct{}
-	activeTx          *Transaction
-	memoryConnErr     error
-	closeDone         chan struct{}
-	closeErr          error
-	mu                sync.Mutex
-	id                uint64
-	closed            bool
+	db            *sql.DB
+	memoryConn    *sql.Conn
+	memoryGate    chan struct{}
+	txs           map[*Transaction]struct{}
+	activeTx      *Transaction
+	memoryConnErr error
+	closeDone     chan struct{}
+	closeErr      error
+	mu            sync.Mutex
+	id            uint64
+	closed        bool
 }
 
 // NewConnection creates a tracked SQLite connection handle.
@@ -116,7 +116,7 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 	}
 
 	// Let Transaction coordinate cancellation with releasing its ownership of the handle.
-	sqlTx, err := conn.BeginTx(context.Background(), nil)
+	sqlTx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		c.recordMemoryConnectionError(err)
 
@@ -132,7 +132,7 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 
 	tx.watchContext(ctx)
 	if err := ctx.Err(); err != nil {
-		tx.rollbackAfterContextCancellation()
+		tx.rollbackAfterContextCancellation(ctx)
 
 		return nil, OperationError("BEGIN", err)
 	}
@@ -247,7 +247,7 @@ func (c *Connection) memoryRunner(operation string) (*sql.Conn, error) {
 	}
 
 	if c.memoryConnErr != nil {
-		return nil, OperationError(operation, errors.Join(errMemoryConnectionLost, c.memoryConnErr))
+		return nil, OperationError(operation, errors.Join(errMemoryHandleUnusable, c.memoryConnErr))
 	}
 
 	if c.activeTx != nil {
@@ -269,7 +269,7 @@ func (c *Connection) memoryConnectionFailure(operation string) error {
 		return nil
 	}
 
-	return OperationError(operation, errors.Join(errMemoryConnectionLost, c.memoryConnErr))
+	return OperationError(operation, errors.Join(errMemoryHandleUnusable, c.memoryConnErr))
 }
 
 func (c *Connection) acquireMemoryGate(ctx context.Context, operation string) error {
