@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	// Register the pure-Go SQLite driver for database/sql.
 	_ "modernc.org/sqlite"
@@ -33,13 +34,20 @@ func OpenWithPolicy(ctx context.Context, options OpenOptions, policy OpenPolicy)
 	}
 
 	if options.memoryProvided() {
-		db.SetMaxOpenConns(1)
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			return nil, OperationError("OPEN", errors.Join(err, db.Close()))
+		}
+
+		if err := conn.PingContext(ctx); err != nil {
+			return nil, OperationError("OPEN", errors.Join(err, conn.Close(), db.Close()))
+		}
+
+		return newPrivateMemoryConnection(db, conn), nil
 	}
 
 	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-
-		return nil, OperationError("OPEN", err)
+		return nil, OperationError("OPEN", errors.Join(err, db.Close()))
 	}
 
 	return NewConnection(db), nil

@@ -7,9 +7,12 @@ import (
 )
 
 var (
-	errConnectionClosed = errors.New("database connection has been closed")
-	errTransactionDone  = errors.New("transaction has already been finished")
-	errParentClosed     = errors.New("parent database has been closed")
+	errConnectionClosed                  = errors.New("database connection has been closed")
+	errMemoryConnectionLost              = errors.New("private in-memory database connection is no longer available")
+	errMemoryParentQueryDuringTransaction = errors.New("an active transaction is in progress; query through the transaction handle")
+	errMemoryTransactionActive           = errors.New("an active transaction already exists on this private in-memory database")
+	errTransactionDone                   = errors.New("transaction has already been finished")
+	errParentClosed                      = errors.New("parent database has been closed")
 )
 
 // OperationError wraps an error with the db::sqlite operation context.

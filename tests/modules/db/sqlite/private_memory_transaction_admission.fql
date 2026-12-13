@@ -1,0 +1,16 @@
+let db = db::sqlite::open({ memory: true })
+
+let create = query one `CREATE TABLE users (name TEXT NOT NULL)` in db using sql_exec
+let tx = db::sqlite::begin(db)
+let insert = query one `INSERT INTO users(name) VALUES (?)` in tx using sql_exec with { params: ["Ada"] }
+
+let parentQuery = query `SELECT name FROM users` in db using sql on error return "parent query rejected"
+let secondBegin = db::sqlite::begin(db) on error return "second begin rejected"
+let transactionQuery = query `SELECT name FROM users` in tx using sql
+
+db::sqlite::rollback(tx)
+
+return t::eq(
+  [parentQuery, secondBegin, transactionQuery],
+  ["parent query rejected", "second begin rejected", [{ name: "Ada" }]]
+)

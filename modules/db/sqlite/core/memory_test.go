@@ -2,17 +2,14 @@ package core
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
-
-type privateMemoryQueryResult struct {
-	rows runtime.List
-	err  error
-}
 
 func TestPrivateMemoryDatabasesAreIsolated(t *testing.T) {
 	t.Parallel()
@@ -28,76 +25,7 @@ func TestPrivateMemoryDatabasesAreIsolated(t *testing.T) {
 	assertErrorContains(t, err, "no such table: users")
 }
 
-func TestPrivateMemoryParentQueriesWaitForTransaction(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		finish func(*Transaction) error
-		name   string
-		rows   int
-	}{
-		{name: "commit", finish: (*Transaction).Commit, rows: 1},
-		{name: "rollback", finish: (*Transaction).Rollback},
-	}
-
-	for _, tt := range cases {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			ctx := context.Background()
-			db := openMemoryDB(t, ctx)
-			queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
-
-			tx, err := db.Begin(ctx)
-			if err != nil {
-				t.Fatalf("unexpected begin error: %v", err)
-			}
-
-			defer tx.Close()
-			queryExecForTest(t, ctx, tx, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Ada"))
-
-			queryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			defer cancel()
-
-			resultCh := make(chan privateMemoryQueryResult, 1)
-			finished := make(chan struct{})
-			waitCount := db.db.Stats().WaitCount
-			go func() {
-				rows, err := db.Query(queryCtx, runtime.Query{
-					Kind:       runtime.NewString("sql"),
-					Expression: runtime.NewString(`SELECT name FROM users`),
-				})
-				resultCh <- privateMemoryQueryResult{rows: rows, err: err}
-				close(finished)
-			}()
-
-			waitForPoolWait(t, db, waitCount+1, finished)
-
-			if err := tt.finish(tx); err != nil {
-				t.Fatalf("unexpected transaction finish error: %v", err)
-			}
-
-			var result privateMemoryQueryResult
-			select {
-			case result = <-resultCh:
-			case <-time.After(time.Second):
-				t.Fatal("parent query did not resume after the transaction finished")
-			}
-			if result.err != nil {
-				t.Fatalf("unexpected parent query error: %v", result.err)
-			}
-
-			rows, ok := result.rows.(*runtime.Array)
-			if !ok {
-				t.Fatalf("expected runtime array, got %T", result.rows)
-			}
-			assertArrayLen(t, ctx, rows, tt.rows)
-		})
-	}
-}
-
-func TestCancelledPrivateMemoryWaitPreservesDatabase(t *testing.T) {
+func TestPrivateMemoryRejectsParentQueriesAndSecondBeginDuringTransaction(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -108,101 +36,105 @@ func TestCancelledPrivateMemoryWaitPreservesDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected begin error: %v", err)
 	}
-
 	defer tx.Close()
 	queryExecForTest(t, ctx, tx, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Ada"))
 
-	queryCtx, cancel := context.WithCancel(ctx)
+	queryCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
-	resultCh := make(chan privateMemoryQueryResult, 1)
-	finished := make(chan struct{})
-	waitCount := db.db.Stats().WaitCount
-	go func() {
-		rows, err := db.Query(queryCtx, runtime.Query{
-			Kind:       runtime.NewString("sql"),
-			Expression: runtime.NewString(`SELECT name FROM users`),
-		})
-		resultCh <- privateMemoryQueryResult{rows: rows, err: err}
-		close(finished)
-	}()
-
-	waitForPoolWait(t, db, waitCount+1, finished)
-
-	cancel()
-
-	var result privateMemoryQueryResult
-	select {
-	case result = <-resultCh:
-	case <-time.After(time.Second):
-		t.Fatal("parent query did not stop after its context was cancelled")
+	_, err = db.Query(queryCtx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT name FROM users`),
+	})
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("parent query waited for the active transaction: %v", err)
 	}
-	if !errors.Is(result.err, context.Canceled) {
-		t.Fatalf("expected context cancellation, got %v", result.err)
+	assertErrorContains(t, err, "active transaction")
+
+	beginCtx, cancelBegin := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancelBegin()
+	_, err = db.Begin(beginCtx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second begin waited for the active transaction: %v", err)
 	}
+	assertErrorContains(t, err, "active transaction")
 
 	inTx := queryRowsForTest(t, ctx, tx, `SELECT name FROM users`)
 	assertArrayLen(t, ctx, inTx, 1)
 
 	if err := tx.Commit(); err != nil {
-		t.Fatalf("unexpected commit error: %v", err)
+		t.Fatalf("unexpected transaction commit error: %v", err)
 	}
 
 	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
 	assertArrayLen(t, ctx, rows, 1)
-	if got := db.db.Stats().OpenConnections; got != 1 {
-		t.Fatalf("expected one open SQLite connection, got %d", got)
-	}
 }
 
-func TestPrivateMemorySecondBeginWaitRespectsDeadline(t *testing.T) {
+func TestPrivateMemoryAdmissionRespectsCancellation(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
 
-	first, err := db.Begin(ctx)
-	if err != nil {
-		t.Fatalf("unexpected first begin error: %v", err)
-	}
-
-	defer first.Close()
-
-	beginCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	type beginResult struct {
-		tx  *Transaction
-		err error
-	}
-	resultCh := make(chan beginResult, 1)
-	finished := make(chan struct{})
-	waitCount := db.db.Stats().WaitCount
-	go func() {
-		tx, err := db.Begin(beginCtx)
-		if tx != nil {
-			defer tx.Close()
+	db.memoryGate <- struct{}{}
+	gateHeld := true
+	defer func() {
+		if gateHeld {
+			<-db.memoryGate
 		}
-		resultCh <- beginResult{tx: tx, err: err}
-		close(finished)
 	}()
 
-	waitForPoolWait(t, db, waitCount+1, finished)
-
-	var result beginResult
-	select {
-	case result = <-resultCh:
-	case <-time.After(3 * time.Second):
-		t.Fatal("second begin did not stop after its deadline")
-	}
-	if result.tx != nil {
-		t.Fatal("expected second begin not to acquire a transaction")
-	}
-	if !errors.Is(result.err, context.DeadlineExceeded) {
-		t.Fatalf("expected deadline exceeded, got %v", result.err)
+	beginCtx, cancelBegin := context.WithTimeout(ctx, 20*time.Millisecond)
+	_, err := db.Begin(beginCtx)
+	cancelBegin()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected begin admission deadline, got %v", err)
 	}
 
-	inTx := queryRowsForTest(t, ctx, first, `SELECT name FROM users`)
-	assertArrayLen(t, ctx, inTx, 0)
+	queryCtx, cancelQuery := context.WithTimeout(ctx, 20*time.Millisecond)
+	_, err = db.Query(queryCtx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT name FROM users`),
+	})
+	cancelQuery()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected parent query admission deadline, got %v", err)
+	}
+
+	<-db.memoryGate
+	gateHeld = false
+
+	queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin failed after cancelled admissions: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("transaction close failed after cancelled admissions: %v", err)
+	}
+}
+
+func TestPrivateMemoryConnectionLossDoesNotOpenReplacement(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	err := db.memoryConn.Raw(func(any) error {
+		return driver.ErrBadConn
+	})
+	if !errors.Is(err, driver.ErrBadConn) {
+		t.Fatalf("expected injected bad connection, got %v", err)
+	}
+
+	_, err = db.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT name FROM users`),
+	})
+	if !errors.Is(err, sql.ErrConnDone) {
+		t.Fatalf("expected invalid dedicated connection error, got %v", err)
+	}
 }
 
 func TestSharedURIMemoryDatabase(t *testing.T) {
@@ -262,25 +194,5 @@ func TestExplicitMemoryURIDatabaseUsesMultipleConnections(t *testing.T) {
 
 	if got := db.db.Stats().OpenConnections; got != 2 {
 		t.Fatalf("expected two open connections for explicit URI, got %d", got)
-	}
-}
-
-func waitForPoolWait(t *testing.T, db *Connection, waitCount int64, finished <-chan struct{}) {
-	t.Helper()
-
-	timeout := time.NewTimer(time.Second)
-	defer timeout.Stop()
-
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-
-	for db.db.Stats().WaitCount < waitCount {
-		select {
-		case <-finished:
-			t.Fatal("operation completed instead of waiting for the private-memory connection")
-		case <-ticker.C:
-		case <-timeout.C:
-			t.Fatal("operation did not wait for the private-memory connection")
-		}
 	}
 }

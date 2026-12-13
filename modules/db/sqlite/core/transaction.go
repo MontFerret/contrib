@@ -14,6 +14,11 @@ import (
 type Transaction struct {
 	parent         *Connection
 	tx             *sql.Tx
+	lifetimeCtx    context.Context
+	done           chan struct{}
+	stopContext    func() bool
+	completionErr  error
+	contextErr     error
 	mu             sync.Mutex
 	id             uint64
 	finished       bool
@@ -25,17 +30,24 @@ func NewTransaction(parent *Connection, tx *sql.Tx) *Transaction {
 	return &Transaction{
 		parent: parent,
 		tx:     tx,
+		done:   make(chan struct{}),
 		id:     newResourceID(),
 	}
 }
 
 func (t *Transaction) Query(ctx context.Context, q runtime.Query) (runtime.List, error) {
-	tx, err := t.activeTx("QUERY")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	tx, err := t.activeTxLocked("QUERY")
 	if err != nil {
 		return nil, err
 	}
 
-	return querySQL(ctx, "QUERY", tx, q)
+	result, err := querySQL(ctx, "QUERY", tx, q)
+	t.parent.recordMemoryConnectionError(err)
+
+	return result, err
 }
 
 func (t *Transaction) QueryOne(ctx context.Context, q runtime.Query) (runtime.Value, error) {
@@ -51,38 +63,35 @@ func (t *Transaction) QueryExists(ctx context.Context, q runtime.Query) (runtime
 }
 
 func (t *Transaction) Commit() error {
-	tx, err := t.finish("COMMIT")
-	if err != nil {
-		return err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return OperationError("COMMIT", err)
-	}
-
-	return nil
+	return t.finish("COMMIT", (*sql.Tx).Commit)
 }
 
 func (t *Transaction) Rollback() error {
-	tx, err := t.finish("ROLLBACK")
-	if err != nil {
+	return t.finish("ROLLBACK", func(tx *sql.Tx) error {
+		err := tx.Rollback()
+		if errors.Is(err, sql.ErrTxDone) {
+			return nil
+		}
+
 		return err
-	}
-
-	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-		return OperationError("ROLLBACK", err)
-	}
-
-	return nil
+	})
 }
 
 func (t *Transaction) Close() error {
-	tx := t.closeActive(false)
-	if tx == nil {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.finished {
 		return nil
 	}
 
-	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+	err := t.tx.Rollback()
+	if errors.Is(err, sql.ErrTxDone) {
+		err = nil
+	}
+	t.completeLocked(false, err)
+
+	if err != nil {
 		return OperationError("ROLLBACK", err)
 	}
 
@@ -109,70 +118,61 @@ func (t *Transaction) MarshalJSON() ([]byte, error) {
 	return commonresource.MarshalDisplayJSON("db.sqlite.transaction")
 }
 
-func (t *Transaction) activeTx(operation string) (*sql.Tx, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
+func (t *Transaction) activeTxLocked(operation string) (*sql.Tx, error) {
 	if t.closedByParent {
 		return nil, OperationError(operation, errParentClosed)
 	}
 
 	if t.finished {
-		return nil, OperationError(operation, errTransactionDone)
+		return nil, t.finishedError(operation)
 	}
 
 	if t.parent.isClosed() {
-		t.finished = true
-		t.closedByParent = true
-
 		return nil, OperationError(operation, errParentClosed)
+	}
+
+	if err := t.expireLocked(operation); err != nil {
+		return nil, err
+	}
+
+	if err := t.parent.memoryConnectionFailure(operation); err != nil {
+		return nil, err
 	}
 
 	return t.tx, nil
 }
 
-func (t *Transaction) finish(operation string) (*sql.Tx, error) {
+func (t *Transaction) finish(operation string, complete func(*sql.Tx) error) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	if t.closedByParent {
-		return nil, OperationError(operation, errParentClosed)
+		return OperationError(operation, errParentClosed)
 	}
 
 	if t.finished {
-		return nil, OperationError(operation, errTransactionDone)
+		return t.finishedError(operation)
 	}
 
 	if t.parent.isClosed() {
-		t.finished = true
-		t.closedByParent = true
-
-		return nil, OperationError(operation, errParentClosed)
+		return OperationError(operation, errParentClosed)
 	}
 
-	tx := t.tx
-	t.tx = nil
-	t.finished = true
-	t.parent.removeTransaction(t)
-
-	return tx, nil
-}
-
-func (t *Transaction) closeFromParent() error {
-	tx := t.closeActive(true)
-
-	if tx == nil {
-		return nil
-	}
-
-	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+	if err := t.expireLocked(operation); err != nil {
 		return err
+	}
+
+	err := complete(t.tx)
+	t.completeLocked(false, err)
+
+	if err != nil {
+		return OperationError(operation, err)
 	}
 
 	return nil
 }
 
-func (t *Transaction) closeActive(parent bool) *sql.Tx {
+func (t *Transaction) closeFromParent() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -180,14 +180,97 @@ func (t *Transaction) closeActive(parent bool) *sql.Tx {
 		return nil
 	}
 
-	tx := t.tx
-	t.tx = nil
-	t.finished = true
-	t.closedByParent = parent
+	err := t.tx.Rollback()
+	if errors.Is(err, sql.ErrTxDone) {
+		err = nil
+	}
+	t.completeLocked(true, err)
 
-	if !parent {
-		t.parent.removeTransaction(t)
+	return err
+}
+
+func (t *Transaction) watchContext(ctx context.Context) {
+	done := ctx.Done()
+	t.mu.Lock()
+	if !t.finished {
+		t.lifetimeCtx = ctx
+		if done != nil {
+			t.stopContext = context.AfterFunc(ctx, func() {
+				t.rollbackAfterContextCancellation(ctx)
+			})
+		}
+	}
+	t.mu.Unlock()
+}
+
+func (t *Transaction) rollbackAfterContextCancellation(ctx context.Context) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.finished {
+		return
 	}
 
-	return tx
+	t.contextErr = ctx.Err()
+	err := t.tx.Rollback()
+	if errors.Is(err, sql.ErrTxDone) {
+		err = nil
+	}
+	t.completeLocked(false, err)
+}
+
+func (t *Transaction) expireLocked(operation string) error {
+	if t.lifetimeCtx == nil {
+		return nil
+	}
+
+	err := t.lifetimeCtx.Err()
+	if err == nil {
+		return nil
+	}
+
+	t.contextErr = err
+	rollbackErr := t.tx.Rollback()
+	if errors.Is(rollbackErr, sql.ErrTxDone) {
+		rollbackErr = nil
+	}
+	t.completeLocked(false, rollbackErr)
+
+	if rollbackErr != nil {
+		return OperationError(operation, errors.Join(err, rollbackErr))
+	}
+
+	return OperationError(operation, err)
+}
+
+func (t *Transaction) finishedError(operation string) error {
+	if t.completionErr != nil {
+		return OperationError(operation, t.completionErr)
+	}
+
+	if t.contextErr != nil {
+		return OperationError(operation, t.contextErr)
+	}
+
+	return OperationError(operation, errTransactionDone)
+}
+
+func (t *Transaction) completeLocked(parent bool, err error) {
+	t.tx = nil
+	t.lifetimeCtx = nil
+	t.finished = true
+	t.closedByParent = parent
+	t.completionErr = err
+
+	if t.stopContext != nil {
+		t.stopContext()
+		t.stopContext = nil
+	}
+
+	if err != nil {
+		t.parent.markMemoryConnectionUnusable(err)
+	}
+
+	t.parent.removeTransaction(t)
+	close(t.done)
 }

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"sync"
 
@@ -12,29 +13,61 @@ import (
 
 // Connection is an opaque SQLite database handle exposed to Ferret.
 type Connection struct {
-	db     *sql.DB
-	txs    map[*Transaction]struct{}
-	mu     sync.Mutex
-	id     uint64
-	closed bool
+	db                *sql.DB
+	memoryConn        *sql.Conn
+	memoryGate        chan struct{}
+	txs               map[*Transaction]struct{}
+	activeTx          *Transaction
+	memoryConnErr     error
+	closeDone         chan struct{}
+	closeErr          error
+	mu                sync.Mutex
+	id                uint64
+	closed            bool
 }
 
 // NewConnection creates a tracked SQLite connection handle.
 func NewConnection(db *sql.DB) *Connection {
 	return &Connection{
-		db:  db,
-		txs: make(map[*Transaction]struct{}),
-		id:  newResourceID(),
+		db:        db,
+		txs:       make(map[*Transaction]struct{}),
+		closeDone: make(chan struct{}),
+		id:        newResourceID(),
 	}
 }
 
+func newPrivateMemoryConnection(db *sql.DB, conn *sql.Conn) *Connection {
+	connection := NewConnection(db)
+	connection.memoryConn = conn
+	connection.memoryGate = make(chan struct{}, 1)
+
+	return connection
+}
+
 func (c *Connection) Query(ctx context.Context, q runtime.Query) (runtime.List, error) {
-	db, err := c.database("QUERY")
+	if c.memoryConn == nil {
+		db, err := c.database("QUERY")
+		if err != nil {
+			return nil, err
+		}
+
+		return querySQL(ctx, "QUERY", db, q)
+	}
+
+	if err := c.acquireMemoryGate(ctx, "QUERY"); err != nil {
+		return nil, err
+	}
+	defer c.releaseMemoryGate()
+
+	conn, err := c.memoryRunner("QUERY")
 	if err != nil {
 		return nil, err
 	}
 
-	return querySQL(ctx, "QUERY", db, q)
+	result, err := querySQL(ctx, "QUERY", conn, q)
+	c.recordMemoryConnectionError(err)
+
+	return result, err
 }
 
 func (c *Connection) QueryOne(ctx context.Context, q runtime.Query) (runtime.Value, error) {
@@ -50,21 +83,58 @@ func (c *Connection) QueryExists(ctx context.Context, q runtime.Query) (runtime.
 }
 
 func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
-	db, err := c.database("BEGIN")
+	if c.memoryConn == nil {
+		db, err := c.database("BEGIN")
+		if err != nil {
+			return nil, err
+		}
+
+		sqlTx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, OperationError("BEGIN", err)
+		}
+
+		tx := NewTransaction(c, sqlTx)
+
+		if err := c.addTransaction(tx); err != nil {
+			closeErr := tx.Close()
+
+			return nil, errors.Join(err, closeErr)
+		}
+
+		return tx, nil
+	}
+
+	if err := c.acquireMemoryGate(ctx, "BEGIN"); err != nil {
+		return nil, err
+	}
+	defer c.releaseMemoryGate()
+
+	conn, err := c.memoryRunner("BEGIN")
 	if err != nil {
 		return nil, err
 	}
 
-	sqlTx, err := db.BeginTx(ctx, nil)
+	// Let Transaction coordinate cancellation with releasing its ownership of the handle.
+	sqlTx, err := conn.BeginTx(context.Background(), nil)
 	if err != nil {
+		c.recordMemoryConnectionError(err)
+
 		return nil, OperationError("BEGIN", err)
 	}
 
 	tx := NewTransaction(c, sqlTx)
-
 	if err := c.addTransaction(tx); err != nil {
-		_ = tx.Close()
-		return nil, err
+		closeErr := tx.Close()
+
+		return nil, errors.Join(err, closeErr)
+	}
+
+	tx.watchContext(ctx)
+	if err := ctx.Err(); err != nil {
+		tx.rollbackAfterContextCancellation()
+
+		return nil, OperationError("BEGIN", err)
 	}
 
 	return tx, nil
@@ -74,9 +144,15 @@ func (c *Connection) Close() error {
 	c.mu.Lock()
 
 	if c.closed {
+		done := c.closeDone
+		c.mu.Unlock()
+		<-done
+
+		c.mu.Lock()
+		err := c.closeErr
 		c.mu.Unlock()
 
-		return nil
+		return err
 	}
 
 	c.closed = true
@@ -88,7 +164,12 @@ func (c *Connection) Close() error {
 
 	c.txs = make(map[*Transaction]struct{})
 	db := c.db
+	memoryConn := c.memoryConn
 	c.mu.Unlock()
+
+	if memoryConn != nil {
+		c.memoryGate <- struct{}{}
+	}
 
 	errs := make([]error, 0)
 
@@ -98,15 +179,32 @@ func (c *Connection) Close() error {
 		}
 	}
 
+	if memoryConn != nil {
+		if err := memoryConn.Close(); err != nil && !errors.Is(err, sql.ErrConnDone) {
+			errs = append(errs, err)
+		}
+	}
+
 	if err := db.Close(); err != nil {
 		errs = append(errs, err)
 	}
 
-	if err := errors.Join(errs...); err != nil {
-		return OperationError("CLOSE", err)
+	if memoryConn != nil {
+		c.releaseMemoryGate()
 	}
 
-	return nil
+	var closeErr error
+	if err := errors.Join(errs...); err != nil {
+		closeErr = OperationError("CLOSE", err)
+	}
+
+	c.mu.Lock()
+	c.closeErr = closeErr
+	close(c.closeDone)
+	err := c.closeErr
+	c.mu.Unlock()
+
+	return err
 }
 
 func (c *Connection) ResourceID() uint64 {
@@ -140,17 +238,119 @@ func (c *Connection) database(operation string) (*sql.DB, error) {
 	return c.db, nil
 }
 
+func (c *Connection) memoryRunner(operation string) (*sql.Conn, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.closed {
+		return nil, OperationError(operation, errConnectionClosed)
+	}
+
+	if c.memoryConnErr != nil {
+		return nil, OperationError(operation, errors.Join(errMemoryConnectionLost, c.memoryConnErr))
+	}
+
+	if c.activeTx != nil {
+		if operation == "QUERY" {
+			return nil, OperationError(operation, errMemoryParentQueryDuringTransaction)
+		}
+
+		return nil, OperationError(operation, errMemoryTransactionActive)
+	}
+
+	return c.memoryConn, nil
+}
+
+func (c *Connection) memoryConnectionFailure(operation string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.memoryConnErr == nil {
+		return nil
+	}
+
+	return OperationError(operation, errors.Join(errMemoryConnectionLost, c.memoryConnErr))
+}
+
+func (c *Connection) acquireMemoryGate(ctx context.Context, operation string) error {
+	if err := ctx.Err(); err != nil {
+		return OperationError(operation, err)
+	}
+
+	c.mu.Lock()
+	closed := c.closed
+	c.mu.Unlock()
+	if closed {
+		return OperationError(operation, errConnectionClosed)
+	}
+
+	select {
+	case c.memoryGate <- struct{}{}:
+	case <-ctx.Done():
+		return OperationError(operation, ctx.Err())
+	}
+
+	if err := ctx.Err(); err != nil {
+		c.releaseMemoryGate()
+
+		return OperationError(operation, err)
+	}
+
+	c.mu.Lock()
+	closed = c.closed
+	c.mu.Unlock()
+	if closed {
+		c.releaseMemoryGate()
+
+		return OperationError(operation, errConnectionClosed)
+	}
+
+	return nil
+}
+
+func (c *Connection) releaseMemoryGate() {
+	<-c.memoryGate
+}
+
+func (c *Connection) recordMemoryConnectionError(err error) {
+	if c.memoryConn == nil || (!errors.Is(err, driver.ErrBadConn) && !errors.Is(err, sql.ErrConnDone)) {
+		return
+	}
+
+	c.markMemoryConnectionUnusable(err)
+}
+
+func (c *Connection) markMemoryConnectionUnusable(err error) {
+	if c.memoryConn == nil || err == nil {
+		return
+	}
+
+	c.mu.Lock()
+	if c.memoryConnErr == nil {
+		c.memoryConnErr = err
+	}
+	c.mu.Unlock()
+}
+
 func (c *Connection) addTransaction(tx *Transaction) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if !c.closed {
-		c.txs[tx] = struct{}{}
-
-		return nil
+	if c.closed {
+		return OperationError("BEGIN", errConnectionClosed)
 	}
 
-	return OperationError("BEGIN", errConnectionClosed)
+	if c.memoryConn != nil && c.activeTx != nil {
+		return OperationError("BEGIN", errMemoryTransactionActive)
+	}
+
+	c.txs[tx] = struct{}{}
+
+	if c.memoryConn != nil {
+		c.activeTx = tx
+	}
+
+	return nil
 }
 
 func (c *Connection) removeTransaction(tx *Transaction) {
@@ -158,6 +358,9 @@ func (c *Connection) removeTransaction(tx *Transaction) {
 	defer c.mu.Unlock()
 
 	delete(c.txs, tx)
+	if c.activeTx == tx {
+		c.activeTx = nil
+	}
 }
 
 func (c *Connection) isClosed() bool {
