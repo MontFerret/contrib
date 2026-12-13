@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
@@ -98,14 +99,17 @@ func TestClosingDBInvalidatesAllTransactions(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	db := openMemoryDB(t, ctx)
+	db := openFileDB(t, ctx)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)`)
 
 	first, err := db.Begin(ctx)
 	if err != nil {
 		t.Fatalf("unexpected begin error: %v", err)
 	}
-	second, err := db.Begin(ctx)
+
+	beginCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	second, err := db.Begin(beginCtx)
 	if err != nil {
 		t.Fatalf("unexpected second begin error: %v", err)
 	}

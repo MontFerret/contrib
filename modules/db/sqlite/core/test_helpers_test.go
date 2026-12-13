@@ -33,6 +33,23 @@ func openMemoryDB(t *testing.T, ctx context.Context) *Connection {
 	return db
 }
 
+func openFileDB(t *testing.T, ctx context.Context) *Connection {
+	t.Helper()
+
+	db, err := Open(ctx, OpenOptions{Path: stringPtr(tempDBPath(t))})
+	if err != nil {
+		t.Fatalf("unexpected open error: %v", err)
+	}
+
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Fatalf("unexpected close error: %v", err)
+		}
+	})
+
+	return db
+}
+
 func queryRowsForTest(t *testing.T, ctx context.Context, target runtime.Queryable, sqlText string, params ...runtime.Value) *runtime.Array {
 	t.Helper()
 

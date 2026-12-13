@@ -187,9 +187,12 @@ db::sqlite::commit(tx)
 
 Active transactions roll back during cleanup if they are not committed or rolled back explicitly. Using a finished transaction returns a runtime error.
 
+For `memory: true`, operations on one database handle share a single SQLite connection. While a transaction is active, use `tx` for operations that belong to it. Queries through `db` and another `begin(db)` wait for that connection and honor their context cancellation or deadline. A sequential script that waits on `db` before committing or rolling back `tx` can get stuck because it cannot reach the transaction finish; use `tx` until the transaction is finished.
+
 ## Behavior Notes
 
 - SQL is never rewritten and `LIMIT` is never appended automatically.
+- A private in-memory database exists only while its physical SQLite connection remains alive. The one-connection pool prevents concurrent operations from opening separate databases, but if the driver loses that connection, `database/sql` may replace it with a new, empty private database.
 - SQL `NULL` maps to Ferret `NONE`.
 - Driver `time.Time` results from `DATE`, `DATETIME`, and `TIMESTAMP` columns map to Ferret `DateTime`. `DateTime` query parameters are passed to the driver as `time.Time`, without changing their time zone or fractional seconds.
 - By default, the SQLite driver stores `time.Time` values using Go's `Time.String()` format. Date-like text in a `TEXT` column remains a `String`; the module does not parse strings as dates. The driver returns a `DateTime` only when it recognizes the stored format. A fixed-offset value with an unrecognized timezone label can fall back to a `String`.

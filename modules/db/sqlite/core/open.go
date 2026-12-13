@@ -32,6 +32,10 @@ func OpenWithPolicy(ctx context.Context, options OpenOptions, policy OpenPolicy)
 		return nil, OperationError("OPEN", err)
 	}
 
+	if options.memoryProvided() {
+		db.SetMaxOpenConns(1)
+	}
+
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 
