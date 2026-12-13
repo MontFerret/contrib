@@ -13,41 +13,38 @@ import (
 	"modernc.org/sqlite"
 )
 
-type blockingSQLiteQuery struct {
+type queryStartedTestState struct {
 	entered     chan struct{}
-	release     chan struct{}
 	enteredOnce sync.Once
-	releaseOnce sync.Once
 }
 
 var (
-	blockingSQLiteQueryRegistration sync.Once
-	blockingSQLiteQueryError        error
-	blockingSQLiteQueries           sync.Map
+	queryStartedFunctionRegistration sync.Once
+	queryStartedFunctionError        error
+	queryStartedStates               sync.Map
 )
 
-func installBlockingSQLiteQuery(t *testing.T) {
+func installQueryStartedFunction(t *testing.T) {
 	t.Helper()
 
-	blockingSQLiteQueryRegistration.Do(func() {
-		blockingSQLiteQueryError = sqlite.RegisterScalarFunction("ferret_test_blocking_query", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+	queryStartedFunctionRegistration.Do(func() {
+		queryStartedFunctionError = sqlite.RegisterScalarFunction("ferret_test_query_started", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 			queryID := args[0].(int64)
-			stateValue, ok := blockingSQLiteQueries.Load(queryID)
+			stateValue, ok := queryStartedStates.Load(queryID)
 			if !ok {
-				return nil, errors.New("blocking SQLite query state not found")
+				return nil, errors.New("query-started SQLite state not found")
 			}
 
-			state := stateValue.(*blockingSQLiteQuery)
+			state := stateValue.(*queryStartedTestState)
 			state.enteredOnce.Do(func() {
 				close(state.entered)
 			})
-			<-state.release
 
 			return int64(1), nil
 		})
 	})
-	if blockingSQLiteQueryError != nil {
-		t.Fatalf("register blocking SQLite query function: %v", blockingSQLiteQueryError)
+	if queryStartedFunctionError != nil {
+		t.Fatalf("register query-started SQLite function: %v", queryStartedFunctionError)
 	}
 }
 
@@ -261,21 +258,17 @@ func TestPrivateMemoryCommitFailureLeavesHandleTerminal(t *testing.T) {
 func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *testing.T) {
 	t.Parallel()
 
-	installBlockingSQLiteQuery(t)
+	installQueryStartedFunction(t)
 
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
 	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
 
-	state := &blockingSQLiteQuery{entered: make(chan struct{}), release: make(chan struct{})}
-	blockingSQLiteQueries.Store(int64(170), state)
-	defer func() {
-		state.releaseOnce.Do(func() {
-			close(state.release)
-		})
-		blockingSQLiteQueries.Delete(int64(170))
-	}()
+	const queryID int64 = 170
+	state := &queryStartedTestState{entered: make(chan struct{})}
+	queryStartedStates.Store(queryID, state)
+	defer queryStartedStates.Delete(queryID)
 
 	txCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -284,43 +277,65 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 		t.Fatalf("unexpected begin error: %v", err)
 	}
 
+	queryCtx, cancelQuery := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelQuery()
 	result := make(chan error, 1)
+	queryFinished := false
+	defer func() {
+		cancel()
+		cancelQuery()
+		if queryFinished {
+			return
+		}
+
+		select {
+		case <-result:
+		case <-time.After(2 * time.Second):
+			t.Error("query did not stop during test cleanup")
+		}
+	}()
+
 	go func() {
-		_, err := tx.Query(txCtx, runtime.Query{
+		_, err := tx.Query(queryCtx, runtime.Query{
 			Kind:       runtime.NewString("sql"),
-			Expression: runtime.NewString(`SELECT ferret_test_blocking_query(170)`),
+			Expression: runtime.NewString(`WITH RECURSIVE running(n) AS (
+				SELECT ferret_test_query_started(170)
+				UNION ALL
+				SELECT n FROM running
+			)
+			SELECT count(*) FROM running`),
 		})
 		result <- err
 	}()
 
 	select {
 	case <-state.entered:
-	case <-time.After(2 * time.Second):
-		t.Fatal("SQLite query did not enter its blocking function")
+	case err := <-result:
+		queryFinished = true
+		t.Fatalf("query returned before SQLite function was entered: %v", err)
+	case <-queryCtx.Done():
+		t.Fatalf("query watchdog expired before SQLite function was entered: %v", queryCtx.Err())
 	}
 
 	cancel()
-	select {
-	case <-txCtx.Done():
-	case <-time.After(2 * time.Second):
-		t.Fatal("transaction context cancellation was not observed")
-	}
-
-	state.releaseOnce.Do(func() {
-		close(state.release)
-	})
 
 	select {
 	case err := <-result:
+		queryFinished = true
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("expected in-flight transaction query cancellation, got %v", err)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("in-flight query did not return after transaction cancellation")
+	case <-queryCtx.Done():
+		t.Fatalf("query watchdog expired before transaction cancellation interrupted it: %v", queryCtx.Err())
+	}
+	if err := queryCtx.Err(); err != nil {
+		t.Fatalf("query context expired independently of transaction cancellation: %v", err)
 	}
 
 	select {
 	case <-tx.done:
+	case <-queryCtx.Done():
+		t.Fatalf("query watchdog expired while waiting for transaction cleanup: %v", queryCtx.Err())
 	case <-time.After(2 * time.Second):
 		t.Fatal("transaction cleanup did not finish after in-flight cancellation")
 	}
