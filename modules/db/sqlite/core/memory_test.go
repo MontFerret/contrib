@@ -226,9 +226,13 @@ func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("baseline"))
 
 	if _, err := db.memoryConn.ExecContext(ctx, `BEGIN`); err != nil {
 		t.Fatalf("start conflicting transaction: %v", err)
+	}
+	if _, err := db.memoryConn.ExecContext(ctx, `INSERT INTO users(name) VALUES (?)`, "uncommitted"); err != nil {
+		t.Fatalf("insert into conflicting transaction: %v", err)
 	}
 
 	if _, err := db.Begin(ctx); err == nil {
@@ -238,8 +242,10 @@ func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
 		t.Fatal("failed begin left a transaction reservation")
 	}
 
-	if _, err := db.memoryConn.ExecContext(ctx, `ROLLBACK`); err != nil {
-		t.Fatalf("clear conflicting transaction: %v", err)
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("baseline") {
+		t.Fatalf("expected failed begin to roll back the pre-existing transaction, got %v", got)
 	}
 
 	tx, err := db.Begin(ctx)

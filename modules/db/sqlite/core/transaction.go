@@ -29,10 +29,11 @@ type Transaction struct {
 }
 
 type privateCompletionOptions struct {
-	allowParentClosed bool
-	closedByParent    bool
-	returnIfFinished  bool
-	contextErr        error
+	allowParentClosed    bool
+	closedByParent       bool
+	returnIfFinished     bool
+	suppressContextError bool
+	contextErr           error
 }
 
 // NewTransaction creates a tracked SQLite transaction handle.
@@ -125,8 +126,9 @@ func (t *Transaction) Rollback() error {
 func (t *Transaction) Close() error {
 	if t.privateMemory {
 		return t.finishPrivate("ROLLBACK", privateCompletionOptions{
-			allowParentClosed: true,
-			returnIfFinished:  true,
+			allowParentClosed:    true,
+			returnIfFinished:     true,
+			suppressContextError: true,
 		})
 	}
 
@@ -316,9 +318,10 @@ func (t *Transaction) finishPooled(operation string, complete func(*sql.Tx) erro
 func (t *Transaction) closeFromParent() error {
 	if t.privateMemory {
 		return t.finishPrivate("ROLLBACK", privateCompletionOptions{
-			allowParentClosed: true,
-			closedByParent:    true,
-			returnIfFinished:  true,
+			allowParentClosed:    true,
+			closedByParent:       true,
+			returnIfFinished:     true,
+			suppressContextError: true,
 		})
 	}
 
@@ -370,9 +373,10 @@ func (t *Transaction) watchContext(ctx context.Context) {
 func (t *Transaction) rollbackAfterContextCancellation(ctx context.Context) {
 	if t.privateMemory {
 		_ = t.finishPrivate("ROLLBACK", privateCompletionOptions{
-			allowParentClosed: true,
-			returnIfFinished:  true,
-			contextErr:        ctx.Err(),
+			allowParentClosed:    true,
+			returnIfFinished:     true,
+			suppressContextError: true,
+			contextErr:           ctx.Err(),
 		})
 
 		return
@@ -419,6 +423,12 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 	defer t.releaseOperation()
 
 	t.mu.Lock()
+	if !options.allowParentClosed && (t.closedByParent || t.parent.isClosed()) {
+		t.mu.Unlock()
+
+		return OperationError(operation, errParentClosed)
+	}
+
 	if t.finished {
 		if options.closedByParent {
 			t.closedByParent = true
@@ -433,12 +443,6 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 		t.mu.Unlock()
 
 		return err
-	}
-
-	if !options.allowParentClosed && t.parent.isClosed() {
-		t.mu.Unlock()
-
-		return OperationError(operation, errParentClosed)
 	}
 
 	if options.contextErr == nil && t.lifetimeCtx != nil {
@@ -467,7 +471,7 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 		return OperationError(completionOperation, completionErr)
 	}
 
-	if options.contextErr != nil {
+	if options.contextErr != nil && !options.suppressContextError {
 		return OperationError(operation, options.contextErr)
 	}
 

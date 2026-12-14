@@ -191,6 +191,71 @@ func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
 	}
 }
 
+func TestPrivateMemoryTransactionCloseSuppressesCancellationError(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	txCtx, cancel := context.WithCancel(ctx)
+	tx, err := db.Begin(txCtx)
+	if err != nil {
+		cancel()
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+
+	stopTransactionContextWatcher(t, tx)
+	cancel()
+	if err := tx.Close(); err != nil {
+		t.Fatalf("transaction close returned a cancellation error after rollback: %v", err)
+	}
+
+	_, err = tx.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected later transaction operations to retain cancellation state, got %v", err)
+	}
+
+	queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+}
+
+func TestPrivateMemoryParentCloseAfterCancellationIsIdempotent(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	txCtx, cancel := context.WithCancel(ctx)
+	tx, err := db.Begin(txCtx)
+	if err != nil {
+		cancel()
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+
+	stopTransactionContextWatcher(t, tx)
+	cancel()
+	if err := db.Close(); err != nil {
+		t.Fatalf("parent close returned a cancellation error after rollback: %v", err)
+	}
+
+	if err := tx.Commit(); !errors.Is(err, errParentClosed) {
+		t.Fatalf("expected commit after parent close to return parent-closed error, got %v", err)
+	}
+	if err := tx.Rollback(); !errors.Is(err, errParentClosed) {
+		t.Fatalf("expected rollback after parent close to return parent-closed error, got %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("repeated transaction close failed: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("repeated parent close failed: %v", err)
+	}
+}
+
 func TestPrivateMemoryRollbackRetainsOwnershipUntilDriverReturns(t *testing.T) {
 	t.Parallel()
 
@@ -243,6 +308,18 @@ func TestPrivateMemoryRollbackRetainsOwnershipUntilDriverReturns(t *testing.T) {
 	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
 		t.Fatalf("expected parent access after rollback, got %v", got)
 	}
+}
+
+func stopTransactionContextWatcher(t *testing.T, tx *Transaction) {
+	t.Helper()
+
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+
+	if tx.stopContext == nil || !tx.stopContext() {
+		t.Fatal("transaction context watcher already started")
+	}
+	tx.stopContext = nil
 }
 
 func TestPrivateMemoryBeginCancellationRollsBackBeforeParentAccess(t *testing.T) {

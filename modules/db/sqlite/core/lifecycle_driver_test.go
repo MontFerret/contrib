@@ -3,8 +3,7 @@ package core
 import (
 	"database/sql/driver"
 	"fmt"
-
-	"modernc.org/sqlite"
+	"sync"
 )
 
 const privateMemoryLifecycleDriverName = "ferret_sqlite_private_memory_lifecycle"
