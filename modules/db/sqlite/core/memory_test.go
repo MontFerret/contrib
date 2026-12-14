@@ -18,10 +18,20 @@ type queryStartedTestState struct {
 	enteredOnce sync.Once
 }
 
+type heldSQLiteQueryState struct {
+	entered     chan struct{}
+	release     chan struct{}
+	enteredOnce sync.Once
+	releaseOnce sync.Once
+}
+
 var (
 	queryStartedFunctionRegistration sync.Once
 	queryStartedFunctionError        error
 	queryStartedStates               sync.Map
+	heldSQLiteQueryRegistration      sync.Once
+	heldSQLiteQueryError             error
+	heldSQLiteQueries                sync.Map
 )
 
 func installQueryStartedFunction(t *testing.T) {
@@ -45,6 +55,31 @@ func installQueryStartedFunction(t *testing.T) {
 	})
 	if queryStartedFunctionError != nil {
 		t.Fatalf("register query-started SQLite function: %v", queryStartedFunctionError)
+	}
+}
+
+func installHeldSQLiteQuery(t *testing.T) {
+	t.Helper()
+
+	heldSQLiteQueryRegistration.Do(func() {
+		heldSQLiteQueryError = sqlite.RegisterScalarFunction("ferret_test_hold_query", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			queryID := args[0].(int64)
+			stateValue, ok := heldSQLiteQueries.Load(queryID)
+			if !ok {
+				return nil, errors.New("held SQLite query state not found")
+			}
+
+			state := stateValue.(*heldSQLiteQueryState)
+			state.enteredOnce.Do(func() {
+				close(state.entered)
+			})
+			<-state.release
+
+			return int64(1), nil
+		})
+	})
+	if heldSQLiteQueryError != nil {
+		t.Fatalf("register held SQLite query function: %v", heldSQLiteQueryError)
 	}
 }
 

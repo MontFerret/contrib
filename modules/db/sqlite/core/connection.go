@@ -115,19 +115,38 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 		return nil, err
 	}
 
-	// Let Transaction coordinate cancellation with releasing its ownership of the handle.
-	sqlTx, err := conn.BeginTx(ctx, nil)
+	_, err = conn.ExecContext(ctx, "BEGIN")
 	if err != nil {
+		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
+			c.markMemoryConnectionUnusable(rollbackErr)
+
+			return nil, OperationError("BEGIN", errors.Join(err, rollbackErr))
+		}
+
 		c.recordMemoryConnectionError(err)
 
 		return nil, OperationError("BEGIN", err)
 	}
 
-	tx := NewTransaction(c, sqlTx)
-	if err := c.addTransaction(tx); err != nil {
-		closeErr := tx.Close()
+	if err := ctx.Err(); err != nil {
+		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
+			c.markMemoryConnectionUnusable(rollbackErr)
 
-		return nil, errors.Join(err, closeErr)
+			return nil, OperationError("BEGIN", errors.Join(err, rollbackErr))
+		}
+
+		return nil, OperationError("BEGIN", err)
+	}
+
+	tx := newPrivateMemoryTransaction(c, conn)
+	if err := c.addTransaction(tx); err != nil {
+		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
+			c.markMemoryConnectionUnusable(rollbackErr)
+
+			return nil, errors.Join(err, OperationError("ROLLBACK", rollbackErr))
+		}
+
+		return nil, err
 	}
 
 	tx.watchContext(ctx)
@@ -138,6 +157,12 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 	}
 
 	return tx, nil
+}
+
+func (c *Connection) rollbackPrivateBegin(conn *sql.Conn) error {
+	_, err := conn.ExecContext(context.Background(), "ROLLBACK")
+
+	return err
 }
 
 func (c *Connection) Close() error {

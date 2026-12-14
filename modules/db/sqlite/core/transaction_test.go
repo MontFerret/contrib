@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -146,7 +145,15 @@ func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	db := openMemoryDB(t, ctx)
+	injectedErr := errors.New("injected driver rollback failure")
+	releaseRollback := make(chan struct{})
+	hooks := &privateMemoryLifecycleHooks{
+		rollbackStarted: make(chan struct{}),
+		rollbackRelease: releaseRollback,
+		rollbackError:   injectedErr,
+	}
+	hooks.releaseRollback()
+	db := openControlledMemoryDB(t, hooks)
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
 
 	tx, err := db.Begin(ctx)
@@ -154,16 +161,9 @@ func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
 		t.Fatalf("unexpected begin error: %v", err)
 	}
 
-	injectedErr := errors.New("injected rollback completion failure")
-	err = tx.finish("ROLLBACK", func(sqlTx *sql.Tx) error {
-		if err := sqlTx.Rollback(); err != nil {
-			return err
-		}
-
-		return injectedErr
-	})
+	err = tx.Rollback()
 	if !errors.Is(err, injectedErr) {
-		t.Fatalf("expected injected rollback failure, got %v", err)
+		t.Fatalf("expected driver rollback failure, got %v", err)
 	}
 	if db.activeTx != nil {
 		t.Fatal("failed rollback left a transaction reservation")
@@ -176,12 +176,324 @@ func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
 	if !errors.Is(err, errMemoryHandleUnusable) {
 		t.Fatalf("expected failed rollback to leave the private handle terminal, got %v", err)
 	}
+	if _, err := db.Begin(ctx); !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected begin to reject the terminal private handle, got %v", err)
+	}
+	if got := db.db.Stats().OpenConnections; got != 1 {
+		t.Fatalf("expected the terminal handle to retain only its original connection, got %d", got)
+	}
 
 	if err := db.Close(); err != nil {
 		t.Fatalf("close after injected rollback failure: %v", err)
 	}
 	if got := db.db.Stats().OpenConnections; got != 0 {
 		t.Fatalf("expected rollback failure cleanup to close the connection, got %d", got)
+	}
+}
+
+func TestPrivateMemoryRollbackRetainsOwnershipUntilDriverReturns(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	hooks := &privateMemoryLifecycleHooks{
+		rollbackStarted: make(chan struct{}),
+		rollbackRelease: make(chan struct{}),
+	}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	txCtx, cancel := context.WithCancel(ctx)
+	tx, err := db.Begin(txCtx)
+	if err != nil {
+		cancel()
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+	defer cancel()
+	defer hooks.releaseRollback()
+
+	cancel()
+	select {
+	case <-hooks.rollbackStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("driver rollback did not start after transaction cancellation")
+	}
+
+	_, err = db.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT name FROM users`),
+	})
+	if !errors.Is(err, errMemoryParentQueryDuringTransaction) {
+		t.Fatalf("expected parent query to remain rejected during rollback, got %v", err)
+	}
+
+	if _, err := db.Begin(ctx); !errors.Is(err, errMemoryTransactionActive) {
+		t.Fatalf("expected second begin to remain rejected during driver rollback, got %v", err)
+	}
+
+	hooks.releaseRollback()
+	select {
+	case <-tx.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("transaction did not finish after driver rollback returned")
+	}
+
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
+		t.Fatalf("expected parent access after rollback, got %v", got)
+	}
+}
+
+func TestPrivateMemoryBeginCancellationRollsBackBeforeParentAccess(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	hooks := &privateMemoryLifecycleHooks{
+		beginStarted:   make(chan struct{}),
+		rollbackRelease: make(chan struct{}),
+		waitAfterBegin: true,
+	}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	beginCtx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	beginFinished := false
+	defer func() {
+		cancel()
+		if beginFinished {
+			return
+		}
+
+		select {
+		case <-result:
+		case <-time.After(2 * time.Second):
+			t.Error("cancelled BEGIN did not stop during test cleanup")
+		}
+	}()
+	go func() {
+		_, err := db.Begin(beginCtx)
+		result <- err
+	}()
+
+	select {
+	case <-hooks.beginStarted:
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("driver did not pause after executing BEGIN")
+	}
+
+	cancel()
+	select {
+	case err := <-result:
+		beginFinished = true
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancelled BEGIN, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("BEGIN cleanup did not finish after cancellation")
+	}
+
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
+		t.Fatalf("expected parent access after cancelled BEGIN cleanup, got %v", got)
+	}
+}
+
+func TestPrivateMemoryCancellationRollbackRacesParentClose(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	hooks := &privateMemoryLifecycleHooks{
+		rollbackStarted: make(chan struct{}),
+		rollbackRelease: make(chan struct{}),
+	}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	txCtx, cancel := context.WithCancel(ctx)
+	tx, err := db.Begin(txCtx)
+	if err != nil {
+		cancel()
+		t.Fatalf("unexpected begin error: %v", err)
+	}
+	defer hooks.releaseRollback()
+
+	cancel()
+	select {
+	case <-hooks.rollbackStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("driver rollback did not start after transaction cancellation")
+	}
+
+	closeResult := make(chan error, 1)
+	go func() {
+		closeResult <- db.Close()
+	}()
+
+	hooks.releaseRollback()
+
+	select {
+	case <-tx.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("transaction did not finish during concurrent parent close")
+	}
+
+	select {
+	case err := <-closeResult:
+		if err != nil {
+			t.Fatalf("parent close failed during cancellation cleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("parent close did not finish after driver rollback returned")
+	}
+}
+
+func TestTransactionQueryAdmissionRespectsCancellation(t *testing.T) {
+	t.Parallel()
+
+	installHeldSQLiteQuery(t)
+
+	for _, mode := range []string{"private-memory", "file-backed", "shared-uri"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			var db *Connection
+			switch mode {
+			case "private-memory":
+				db = openMemoryDB(t, ctx)
+			case "file-backed":
+				db = openFileDB(t, ctx)
+			case "shared-uri":
+				uri := "file:ferret_transaction_query_admission?mode=memory&cache=shared"
+				opened, err := Open(ctx, OpenOptions{URI: stringPtr(uri)})
+				if err != nil {
+					t.Fatalf("open shared URI database: %v", err)
+				}
+				db = opened
+				t.Cleanup(func() {
+					if err := db.Close(); err != nil {
+						t.Errorf("close shared URI database: %v", err)
+					}
+				})
+			}
+
+			tx, err := db.Begin(ctx)
+			if err != nil {
+				t.Fatalf("begin transaction: %v", err)
+			}
+			defer tx.Close()
+
+			const queryID int64 = 512
+			state := &heldSQLiteQueryState{
+				entered: make(chan struct{}),
+				release: make(chan struct{}),
+			}
+			heldSQLiteQueries.Store(queryID, state)
+			defer func() {
+				state.releaseOnce.Do(func() {
+					close(state.release)
+				})
+				heldSQLiteQueries.Delete(queryID)
+			}()
+
+			queryAContext, cancelA := context.WithTimeout(context.Background(), 10*time.Second)
+			queryBBase, cancelB := context.WithCancel(context.Background())
+			queryBContext := &admissionObservedContext{
+				Context:  queryBBase,
+				observed: make(chan struct{}),
+			}
+			queryAResult := make(chan error, 1)
+			queryBResult := make(chan error, 1)
+			queryAFinished := false
+			queryBFinished := false
+			defer func() {
+				cancelA()
+				cancelB()
+				state.releaseOnce.Do(func() {
+					close(state.release)
+				})
+				if !queryAFinished {
+					select {
+					case <-queryAResult:
+					case <-time.After(2 * time.Second):
+						t.Error("first transaction query did not stop during cleanup")
+					}
+				}
+				if !queryBFinished {
+					select {
+					case <-queryBResult:
+					case <-time.After(2 * time.Second):
+						t.Error("second transaction query did not stop during cleanup")
+					}
+				}
+			}()
+
+			go func() {
+				_, err := tx.Query(queryAContext, runtime.Query{
+					Kind:       runtime.NewString("sql"),
+					Expression: runtime.NewString(`SELECT ferret_test_hold_query(512)`),
+				})
+				queryAResult <- err
+			}()
+
+			select {
+			case <-state.entered:
+			case err := <-queryAResult:
+				queryAFinished = true
+				t.Fatalf("first query returned before entering the held SQLite function: %v", err)
+			case <-queryAContext.Done():
+				t.Fatalf("first query watchdog expired before entering SQLite: %v", queryAContext.Err())
+			}
+
+			go func() {
+				_, err := tx.Query(queryBContext, runtime.Query{
+					Kind:       runtime.NewString("sql"),
+					Expression: runtime.NewString(`SELECT 1`),
+				})
+				queryBResult <- err
+			}()
+
+			select {
+			case <-queryBContext.observed:
+			case <-time.After(2 * time.Second):
+				t.Fatal("second query did not reach transaction admission")
+			}
+			cancelB()
+
+			select {
+			case err := <-queryBResult:
+				queryBFinished = true
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("expected waiting transaction query cancellation, got %v", err)
+				}
+			case <-queryAResult:
+				queryAFinished = true
+				t.Fatal("first query completed before its release signal")
+			case <-time.After(2 * time.Second):
+				t.Fatal("waiting transaction query did not return after cancellation")
+			}
+
+			state.releaseOnce.Do(func() {
+				close(state.release)
+			})
+
+			select {
+			case err := <-queryAResult:
+				queryAFinished = true
+				if err != nil {
+					t.Fatalf("first transaction query failed after release: %v", err)
+				}
+			case <-queryAContext.Done():
+				t.Fatalf("first query watchdog expired before query completion: %v", queryAContext.Err())
+			}
+
+			if err := tx.Rollback(); err != nil {
+				t.Fatalf("rollback transaction: %v", err)
+			}
+		})
 	}
 }
 

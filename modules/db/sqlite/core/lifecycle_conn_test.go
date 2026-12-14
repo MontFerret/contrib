@@ -1,0 +1,56 @@
+package core
+
+import (
+	"context"
+	"database/sql/driver"
+	"errors"
+)
+
+type privateMemoryLifecycleConn struct {
+	driver.Conn
+	hooks *privateMemoryLifecycleHooks
+}
+
+func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	execer, ok := c.Conn.(driver.ExecerContext)
+	if !ok {
+		return nil, driver.ErrSkip
+	}
+
+	switch normalizeLifecycleCommand(query) {
+	case "BEGIN":
+		result, err := execer.ExecContext(ctx, query, args)
+		if err != nil {
+			return nil, err
+		}
+
+		if c.hooks.waitAfterBegin {
+			c.hooks.signalBeginStarted()
+			<-ctx.Done()
+
+			return nil, ctx.Err()
+		}
+
+		return result, nil
+
+	case "ROLLBACK":
+		if c.hooks.rollbackStarted != nil {
+			c.hooks.signalRollbackStarted()
+			<-c.hooks.rollbackRelease
+			if c.hooks.rollbackError != nil {
+				return nil, c.hooks.rollbackError
+			}
+		}
+	}
+
+	return execer.ExecContext(ctx, query, args)
+}
+
+func (c *privateMemoryLifecycleConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	queryer, ok := c.Conn.(driver.QueryerContext)
+	if !ok {
+		return nil, errors.New("underlying SQLite connection does not support QueryContext")
+	}
+
+	return queryer.QueryContext(ctx, query, args)
+}
