@@ -55,7 +55,6 @@ func TestPrivateMemoryCommitDeadlineRollsBackAttachedWrite(t *testing.T) {
 	db := openControlledMemoryDB(t, hooks)
 	queryExecForTest(t, watchdogCtx, db, `PRAGMA busy_timeout = 10000`)
 	queryExecForTest(t, watchdogCtx, db, `ATTACH DATABASE ? AS attached`, runtime.NewString(path))
-	queryExecForTest(t, watchdogCtx, db, `CREATE TABLE attached.events (name TEXT NOT NULL)`)
 
 	readerTx, err := readerDB.BeginTx(watchdogCtx, nil)
 	if err != nil {
@@ -344,6 +343,146 @@ func TestPrivateMemoryCancellationRollbackRetainsBothErrors(t *testing.T) {
 	}
 }
 
+func TestPrivateMemoryCancelledCommitReportsCleanupResultToClose(t *testing.T) {
+	t.Parallel()
+
+	injectedErr := errors.New("injected rollback cleanup failure after cancelled commit")
+	for _, testCase := range []struct {
+		name        string
+		rollbackErr error
+	}{
+		{name: "successful cleanup"},
+		{name: "failed cleanup", rollbackErr: injectedErr},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx := context.Background()
+			hooks := &privateMemoryLifecycleHooks{
+				commitStarted:   make(chan struct{}),
+				rollbackStarted: make(chan struct{}),
+				rollbackRelease: make(chan struct{}),
+				rollbackError:   testCase.rollbackErr,
+				waitCommit:      true,
+			}
+			if testCase.rollbackErr != nil {
+				hooks.expectedCloseError = testCase.rollbackErr
+			}
+
+			db := openControlledMemoryDB(t, hooks)
+			queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+			txCtx, cancelTx := context.WithCancel(ctx)
+			tx, err := db.Begin(txCtx)
+			if err != nil {
+				cancelTx()
+				t.Fatalf("begin transaction: %v", err)
+			}
+
+			commitResult := make(chan error, 1)
+			closeResult := make(chan error, 1)
+			txCloseResult := make(chan error, 1)
+			commitFinished := false
+			closeFinished := false
+			txCloseFinished := false
+			defer func() {
+				cancelTx()
+				hooks.releaseRollback()
+				if !commitFinished {
+					select {
+					case <-commitResult:
+					case <-time.After(2 * time.Second):
+						t.Error("cancelled commit did not stop during cleanup")
+					}
+				}
+				if !closeFinished {
+					select {
+					case <-closeResult:
+					case <-time.After(2 * time.Second):
+						t.Error("parent close did not stop during cleanup")
+					}
+				}
+				if !txCloseFinished {
+					select {
+					case <-txCloseResult:
+					case <-time.After(2 * time.Second):
+						t.Error("transaction close did not stop during cleanup")
+					}
+				}
+			}()
+
+			go func() {
+				commitResult <- tx.Commit()
+			}()
+			select {
+			case <-hooks.commitStarted:
+			case <-time.After(2 * time.Second):
+				t.Fatal("commit did not reach the controlled driver")
+			}
+
+			cancelTx()
+			select {
+			case <-hooks.rollbackStarted:
+			case <-time.After(2 * time.Second):
+				t.Fatal("cancelled commit did not begin rollback cleanup")
+			}
+
+			go func() {
+				closeResult <- db.Close()
+			}()
+			select {
+			case <-db.closeStarted:
+			case <-time.After(2 * time.Second):
+				t.Fatal("parent close did not enter its closed state")
+			}
+			go func() {
+				txCloseResult <- tx.Close()
+			}()
+
+			hooks.releaseRollback()
+
+			select {
+			case err := <-commitResult:
+				commitFinished = true
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("expected cancelled commit result, got %v", err)
+				}
+
+				if testCase.rollbackErr != nil && !errors.Is(err, testCase.rollbackErr) {
+					t.Fatalf("commit result omitted rollback cleanup failure: %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("cancelled commit did not return after rollback cleanup")
+			}
+
+			select {
+			case err := <-closeResult:
+				closeFinished = true
+				if testCase.rollbackErr == nil && err != nil {
+					t.Fatalf("parent close returned the cancelled commit error after successful cleanup: %v", err)
+				}
+
+				if testCase.rollbackErr != nil && !errors.Is(err, testCase.rollbackErr) {
+					t.Fatalf("parent close omitted rollback cleanup failure: %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("parent close did not return after rollback cleanup")
+			}
+
+			select {
+			case err := <-txCloseResult:
+				txCloseFinished = true
+				if testCase.rollbackErr == nil && err != nil {
+					t.Fatalf("transaction close returned the cancelled commit error after successful cleanup: %v", err)
+				}
+
+				if testCase.rollbackErr != nil && !errors.Is(err, testCase.rollbackErr) {
+					t.Fatalf("transaction close omitted rollback cleanup failure: %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("transaction close did not return after rollback cleanup")
+			}
+		})
+	}
+}
+
 func TestPrivateMemoryTransactionCloseSuppressesCancellationError(t *testing.T) {
 	t.Parallel()
 
@@ -582,13 +721,17 @@ func TestPrivateMemoryBeginCancellationBeforeExecutionPreservesParent(t *testing
 		t.Fatal("BEGIN admission did not finish after cancellation")
 	}
 
+	hooks.waitBeforeBegin = false
+
 	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
 	assertArrayLen(t, ctx, rows, 1)
 	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
 		t.Fatalf("expected original row after pre-execution cancellation, got %v", got)
 	}
 
-	tx, err := db.Begin(ctx)
+	recoveryCtx, cancelRecovery := context.WithTimeout(ctx, 2*time.Second)
+	defer cancelRecovery()
+	tx, err := db.Begin(recoveryCtx)
 	if err != nil {
 		t.Fatalf("begin failed after pre-execution cancellation: %v", err)
 	}

@@ -7,10 +7,14 @@ type privateMemoryLifecycleHooks struct {
 	commitStarted      chan struct{}
 	rollbackStarted    chan struct{}
 	rollbackRelease    chan struct{}
+	probeBeginError    error
+	probeBeginAfterErr error
+	probeRollbackError error
 	rollbackError      error
 	expectedCloseError error
 	waitBeforeBegin    bool
 	waitAfterBegin     bool
+	waitCommit         bool
 	beginStartedOnce   sync.Once
 	commitStartedOnce sync.Once
 	rollbackOnce       sync.Once

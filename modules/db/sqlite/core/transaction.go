@@ -21,6 +21,7 @@ type Transaction struct {
 	done           chan struct{}
 	stopContext    func() bool
 	completionErr  error
+	cleanupErr     error
 	contextErr     error
 	mu             sync.Mutex
 	id             uint64
@@ -430,10 +431,7 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 			t.closedByParent = true
 		}
 		if options.returnIfFinished {
-			err := t.completionErr
-			if !options.suppressContextError {
-				err = errors.Join(t.contextErr, err)
-			}
+			err := t.cleanupErr
 			t.mu.Unlock()
 
 			if err != nil {
@@ -473,7 +471,11 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 
 	_, completionErr := conn.ExecContext(completionCtx, completionOperation)
 	var cleanupErr error
-	terminal := completionOperation == "ROLLBACK" && completionErr != nil
+	if completionOperation == "ROLLBACK" {
+		cleanupErr = completionErr
+	}
+
+	terminal := cleanupErr != nil
 	if completionOperation == "COMMIT" && completionErr != nil {
 		if contextErr := completionCtx.Err(); contextErr != nil {
 			options.contextErr = errors.Join(options.contextErr, contextErr)
@@ -483,10 +485,14 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 		terminal = cleanupErr != nil
 	}
 
-	recordedErr := errors.Join(completionErr, cleanupErr)
+	recordedErr := completionErr
+	if completionOperation == "COMMIT" {
+		recordedErr = errors.Join(completionErr, cleanupErr)
+	}
 
 	t.mu.Lock()
 	t.contextErr = options.contextErr
+	t.cleanupErr = cleanupErr
 	t.completeLocked(options.closedByParent, recordedErr, terminal)
 	t.mu.Unlock()
 

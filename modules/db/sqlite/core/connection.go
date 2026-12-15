@@ -121,19 +121,20 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 		return nil, OperationError("BEGIN", err)
 	}
 
-	transactionMayBeActive, stateErr := probePrivateTransactionState(conn)
-	if stateErr != nil {
-		c.recordMemoryConnectionError(stateErr)
-		if !transactionMayBeActive {
-			c.markMemoryConnectionUnusable(stateErr)
+	inspection := probePrivateTransactionState(conn)
+	if inspection.err != nil {
+		if inspection.started || errors.Is(inspection.err, driver.ErrBadConn) || errors.Is(inspection.err, sql.ErrConnDone) {
+			c.markMemoryConnectionUnusable(inspection.err)
 
-			return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, stateErr))
+			return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, errMemoryTransactionStateUnknown, inspection.err))
 		}
 
-		return nil, OperationError("BEGIN", errors.Join(errMemoryTransactionActive, stateErr))
+		return nil, OperationError("BEGIN", errors.Join(errMemoryTransactionStateUnknown, inspection.err))
 	}
-	if transactionMayBeActive {
-		return nil, OperationError("BEGIN", errMemoryTransactionActive)
+	if !inspection.inactive {
+		c.markMemoryConnectionUnusable(errMemoryTransactionStateUnknown)
+
+		return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, errMemoryTransactionStateUnknown))
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -142,27 +143,12 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 
 	_, err = conn.ExecContext(ctx, "BEGIN")
 	if err != nil {
-		transactionMayBeActive, stateErr := probePrivateTransactionState(conn)
-		if stateErr != nil {
-			if !transactionMayBeActive {
-				terminalErr := errors.Join(err, stateErr)
-				c.markMemoryConnectionUnusable(terminalErr)
+		inspection := probePrivateTransactionState(conn)
+		if inspection.err != nil || !inspection.inactive {
+			terminalErr := errors.Join(err, inspection.err, errMemoryTransactionStateUnknown, ctx.Err())
+			c.markMemoryConnectionUnusable(terminalErr)
 
-				return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, terminalErr, ctx.Err()))
-			}
-			if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
-				terminalErr := errors.Join(err, stateErr, rollbackErr)
-				c.markMemoryConnectionUnusable(terminalErr)
-
-				return nil, OperationError("BEGIN", errors.Join(terminalErr, ctx.Err()))
-			}
-		} else if transactionMayBeActive {
-			if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
-				terminalErr := errors.Join(err, rollbackErr)
-				c.markMemoryConnectionUnusable(terminalErr)
-
-				return nil, OperationError("BEGIN", errors.Join(terminalErr, ctx.Err()))
-			}
+			return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, terminalErr))
 		}
 
 		c.recordMemoryConnectionError(err)

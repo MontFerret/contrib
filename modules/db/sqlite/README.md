@@ -189,6 +189,8 @@ Active transactions roll back during cleanup if they are not committed or rolled
 
 For `memory: true`, one database handle owns one dedicated SQLite connection for its lifetime. Separate opens remain isolated. While a transaction is active, use `tx` for operations that belong to it: queries through `db` and another `begin(db)` return an error immediately. If SQL `BEGIN` or `SAVEPOINT` has already opened a transaction through the parent handle, `begin(db)` is rejected without changing that transaction or its pending writes. Commit, rollback, or close the transaction before using the parent handle again. The parent is usable after transaction completion only while its dedicated connection remains valid; connection loss is reported as an error and never opens a replacement empty database. If completion or cleanup leaves the transaction state uncertain, the handle fails closed rather than risk reusing it.
 
+The pinned SQLite driver exposes no public transaction-state inspection API. If the private-memory state probe cannot confirm an idle connection, `begin(db)` returns a state-unknown error rather than claiming a transaction is active, and it does not roll back a caller-owned transaction. If a probe transaction starts but its rollback fails, the handle becomes unusable.
+
 ## Behavior Notes
 
 - SQL is never rewritten and `LIMIT` is never appended automatically.

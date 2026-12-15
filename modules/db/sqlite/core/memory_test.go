@@ -220,8 +220,8 @@ func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
 		queryExecForTest(t, ctx, db, control.begin)
 		queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("pending"))
 
-		if _, err := db.Begin(ctx); !errors.Is(err, errMemoryTransactionActive) {
-			t.Fatalf("expected module begin to reject caller transaction %q, got %v", control.begin, err)
+		if _, err := db.Begin(ctx); !errors.Is(err, errMemoryTransactionStateUnknown) {
+			t.Fatalf("expected module begin to reject caller transaction %q without claiming its state, got %v", control.begin, err)
 		}
 
 		rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users WHERE name = ?`, runtime.NewString("pending"))
@@ -240,6 +240,89 @@ func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
 		}
 
 		queryExecForTest(t, ctx, db, `DELETE FROM users WHERE name = ?`, runtime.NewString("pending"))
+	}
+}
+
+func TestPrivateMemoryBeginProbeFailureIsNotClassifiedAsActive(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	probeErr := errors.New("injected unrelated transaction probe failure")
+	hooks := &privateMemoryLifecycleHooks{probeBeginError: probeErr}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	if _, err := db.Begin(ctx); !errors.Is(err, probeErr) || !errors.Is(err, errMemoryTransactionStateUnknown) {
+		t.Fatalf("expected unknown-state probe error, got %v", err)
+	} else if errors.Is(err, errMemoryTransactionActive) {
+		t.Fatalf("unrelated probe failure was incorrectly classified as an active transaction: %v", err)
+	}
+
+	hooks.probeBeginError = nil
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin after an unrelated probe failure: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("rollback after an unrelated probe failure: %v", err)
+	}
+}
+
+func TestPrivateMemoryBeginProbeErrorWithTransactionHandleIsTerminal(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	probeErr := errors.New("injected probe error after Begin returned a transaction")
+	hooks := &privateMemoryLifecycleHooks{probeBeginAfterErr: probeErr}
+	db := openControlledMemoryDB(t, hooks)
+
+	_, err := db.Begin(ctx)
+	if !errors.Is(err, probeErr) || !errors.Is(err, errMemoryTransactionStateUnknown) || !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected uncertain probe state to make the handle unusable, got %v", err)
+	}
+}
+
+func TestPrivateMemoryBeginProbeRollbackFailureLeavesHandleTerminal(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	probeErr := errors.New("injected transaction probe rollback failure")
+	hooks := &privateMemoryLifecycleHooks{probeRollbackError: probeErr}
+	db := openControlledMemoryDB(t, hooks)
+
+	_, err := db.Begin(ctx)
+	if !errors.Is(err, probeErr) || !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected failed probe cleanup to make the handle unusable, got %v", err)
+	}
+	if errors.Is(err, errMemoryTransactionActive) {
+		t.Fatalf("probe cleanup failure was incorrectly classified as an active transaction: %v", err)
+	}
+
+	if _, err := db.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	}); !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected parent query to reject the uncertain handle, got %v", err)
+	}
+}
+
+func TestPrivateMemoryBeginProbeConnectionLossLeavesHandleTerminal(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	hooks := &privateMemoryLifecycleHooks{probeBeginError: driver.ErrBadConn}
+	db := openControlledMemoryDB(t, hooks)
+
+	_, err := db.Begin(ctx)
+	if !errors.Is(err, driver.ErrBadConn) || !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected connection loss during inspection to make the handle unusable, got %v", err)
+	}
+	if got := db.db.Stats().OpenConnections; got != 0 {
+		t.Fatalf("expected the lost dedicated connection not to be replaced, got %d open connections", got)
 	}
 }
 

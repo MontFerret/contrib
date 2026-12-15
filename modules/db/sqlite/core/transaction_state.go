@@ -6,31 +6,46 @@ import (
 	"errors"
 )
 
-// probePrivateTransactionState uses the driver's Begin contract because modernc
-// does not expose SQLite's transaction-state API through its public connection.
-func probePrivateTransactionState(conn *sql.Conn) (transactionMayBeActive bool, err error) {
-	var probe driver.Tx
-	err = conn.Raw(func(raw any) error {
+type privateTransactionInspection struct {
+	inactive  bool
+	started   bool
+	err       error
+}
+
+// probePrivateTransactionState confirms an inactive connection only when a
+// probe transaction and its rollback both succeed inside Conn.Raw.
+func probePrivateTransactionState(conn *sql.Conn) privateTransactionInspection {
+	var inspection privateTransactionInspection
+	err := conn.Raw(func(raw any) error {
 		driverConn, ok := raw.(driver.Conn)
 		if !ok {
 			return errors.New("SQLite driver connection does not support transaction inspection")
 		}
 
-		var err error
-		probe, err = driverConn.Begin()
+		probe, err := driverConn.Begin()
+		if probe != nil {
+			inspection.started = true
+		}
 
-		return err
+		if err != nil {
+			return err
+		}
+		if probe == nil {
+			return errors.New("SQLite driver returned a nil transaction during state inspection")
+		}
+
+		if err := probe.Rollback(); err != nil {
+			return err
+		}
+
+		inspection.started = false
+		inspection.inactive = true
+
+		return nil
 	})
 	if err != nil {
-		return true, err
-	}
-	if probe == nil {
-		return false, errors.New("SQLite driver returned a nil transaction during state inspection")
+		inspection.err = err
 	}
 
-	if err := probe.Rollback(); err != nil {
-		return false, err
-	}
-
-	return false, nil
+	return inspection
 }

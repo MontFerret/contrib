@@ -11,6 +11,30 @@ type privateMemoryLifecycleConn struct {
 	hooks *privateMemoryLifecycleHooks
 }
 
+func (c *privateMemoryLifecycleConn) Begin() (driver.Tx, error) {
+	if c.hooks.probeBeginError != nil {
+		return nil, c.hooks.probeBeginError
+	}
+
+	tx, err := c.Conn.Begin()
+	if err != nil {
+		return nil, err
+	}
+
+	if c.hooks.probeBeginAfterErr != nil {
+		return tx, c.hooks.probeBeginAfterErr
+	}
+
+	if c.hooks.probeRollbackError != nil {
+		return &privateMemoryProbeTx{
+			Tx:         tx,
+			rollbackErr: c.hooks.probeRollbackError,
+		}, nil
+	}
+
+	return tx, nil
+}
+
 func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	execer, ok := c.Conn.(driver.ExecerContext)
 	if !ok {
@@ -42,6 +66,11 @@ func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query stri
 
 	case "COMMIT":
 		c.hooks.signalCommitStarted()
+		if c.hooks.waitCommit {
+			<-ctx.Done()
+
+			return nil, ctx.Err()
+		}
 
 	case "ROLLBACK":
 		if c.hooks.rollbackStarted != nil {
