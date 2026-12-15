@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"reflect"
 )
 
 type privateTransactionInspection struct {
@@ -23,14 +24,13 @@ func probePrivateTransactionState(conn *sql.Conn) privateTransactionInspection {
 		}
 
 		probe, err := driverConn.Begin()
-		if probe != nil {
-			inspection.started = true
-		}
+		inspection.started = hasDriverTransaction(probe)
 
 		if err != nil {
 			return err
 		}
-		if probe == nil {
+
+		if !inspection.started {
 			return errors.New("SQLite driver returned a nil transaction during state inspection")
 		}
 
@@ -48,4 +48,19 @@ func probePrivateTransactionState(conn *sql.Conn) privateTransactionInspection {
 	}
 
 	return inspection
+}
+
+func hasDriverTransaction(tx driver.Tx) bool {
+	if tx == nil {
+		return false
+	}
+
+	value := reflect.ValueOf(tx)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface,
+		reflect.Map, reflect.Pointer, reflect.Slice:
+		return !value.IsNil()
+	default:
+		return true
+	}
 }

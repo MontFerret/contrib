@@ -8,6 +8,7 @@ type privateMemoryLifecycleHooks struct {
 	rollbackStarted    chan struct{}
 	rollbackRelease    chan struct{}
 	probeBeginError    error
+	probeBeginTypedNil bool
 	probeBeginAfterErr error
 	probeRollbackError error
 	rollbackError      error

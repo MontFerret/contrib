@@ -272,6 +272,45 @@ func TestPrivateMemoryBeginProbeFailureIsNotClassifiedAsActive(t *testing.T) {
 	}
 }
 
+func TestPrivateMemoryBeginProbeTypedNilErrorKeepsHandleUsable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	probeErr := errors.New("injected nested Begin failure")
+	hooks := &privateMemoryLifecycleHooks{
+		probeBeginError:    probeErr,
+		probeBeginTypedNil: true,
+	}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	_, err := db.Begin(ctx)
+	if !errors.Is(err, probeErr) || !errors.Is(err, errMemoryTransactionStateUnknown) {
+		t.Fatalf("expected the original typed-nil Begin cause and unknown-state error, got %v", err)
+	}
+	if errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("typed nil transaction incorrectly made the database unusable: %v", err)
+	}
+
+	hooks.probeBeginError = nil
+	hooks.probeBeginTypedNil = false
+
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("Grace") {
+		t.Fatalf("expected original row after typed-nil probe failure, got %v", got)
+	}
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin after typed-nil probe failure: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("rollback after typed-nil probe failure: %v", err)
+	}
+}
+
 func TestPrivateMemoryBeginProbeErrorWithTransactionHandleIsTerminal(t *testing.T) {
 	t.Parallel()
 

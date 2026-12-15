@@ -13,6 +13,12 @@ type privateMemoryLifecycleConn struct {
 
 func (c *privateMemoryLifecycleConn) Begin() (driver.Tx, error) {
 	if c.hooks.probeBeginError != nil {
+		if c.hooks.probeBeginTypedNil {
+			var tx *privateMemoryProbeTx
+
+			return tx, c.hooks.probeBeginError
+		}
+
 		return nil, c.hooks.probeBeginError
 	}
 
