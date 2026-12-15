@@ -450,7 +450,7 @@ func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *t
 
 	go func() {
 		_, err := tx.Query(queryCtx, runtime.Query{
-			Kind:       runtime.NewString("sql"),
+			Kind: runtime.NewString("sql"),
 			Expression: runtime.NewString(`WITH RECURSIVE running(n) AS (
 				SELECT ferret_test_query_started(170)
 				UNION ALL

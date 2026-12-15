@@ -17,7 +17,7 @@ type privateMemoryLifecycleHooks struct {
 	waitAfterBegin     bool
 	waitCommit         bool
 	beginStartedOnce   sync.Once
-	commitStartedOnce sync.Once
+	commitStartedOnce  sync.Once
 	rollbackOnce       sync.Once
 	releaseOnce        sync.Once
 }

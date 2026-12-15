@@ -13,27 +13,27 @@ import (
 
 // Connection is an opaque SQLite database handle exposed to Ferret.
 type Connection struct {
-	db              *sql.DB
-	memoryConn      *sql.Conn
-	memoryGate      chan struct{}
-	txs             map[*Transaction]struct{}
-	activeTx        *Transaction
-	memoryConnErr   error
-	closeStarted    chan struct{}
-	closeDone       chan struct{}
-	closeErr        error
-	mu              sync.Mutex
-	id              uint64
-	closed          bool
+	db            *sql.DB
+	memoryConn    *sql.Conn
+	memoryGate    chan struct{}
+	txs           map[*Transaction]struct{}
+	activeTx      *Transaction
+	memoryConnErr error
+	closeStarted  chan struct{}
+	closeDone     chan struct{}
+	closeErr      error
+	mu            sync.Mutex
+	id            uint64
+	closed        bool
 }
 
 // NewConnection creates a tracked SQLite connection handle.
 func NewConnection(db *sql.DB) *Connection {
 	return &Connection{
-		db:           db,
-		txs:          make(map[*Transaction]struct{}),
-		closeDone:    make(chan struct{}),
-		id:           newResourceID(),
+		db:        db,
+		txs:       make(map[*Transaction]struct{}),
+		closeDone: make(chan struct{}),
+		id:        newResourceID(),
 	}
 }
 

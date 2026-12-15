@@ -746,9 +746,9 @@ func TestPrivateMemoryCancellationRollbackRacesParentClose(t *testing.T) {
 	ctx := context.Background()
 	injectedErr := errors.New("injected driver rollback failure during parent close")
 	hooks := &privateMemoryLifecycleHooks{
-		rollbackStarted:   make(chan struct{}),
-		rollbackRelease:   make(chan struct{}),
-		rollbackError:     injectedErr,
+		rollbackStarted:    make(chan struct{}),
+		rollbackRelease:    make(chan struct{}),
+		rollbackError:      injectedErr,
 		expectedCloseError: injectedErr,
 	}
 	db := openControlledMemoryDB(t, hooks)

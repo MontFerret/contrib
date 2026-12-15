@@ -33,7 +33,7 @@ func (c *privateMemoryLifecycleConn) Begin() (driver.Tx, error) {
 
 	if c.hooks.probeRollbackError != nil {
 		return &privateMemoryProbeTx{
-			Tx:         tx,
+			Tx:          tx,
 			rollbackErr: c.hooks.probeRollbackError,
 		}, nil
 	}

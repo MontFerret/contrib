@@ -8,9 +8,9 @@ import (
 )
 
 type privateTransactionInspection struct {
-	inactive  bool
-	started   bool
-	err       error
+	inactive bool
+	started  bool
+	err      error
 }
 
 // probePrivateTransactionState confirms an inactive connection only when a
