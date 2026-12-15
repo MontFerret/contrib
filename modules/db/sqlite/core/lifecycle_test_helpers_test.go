@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
@@ -41,7 +42,7 @@ func openControlledMemoryDB(t *testing.T, hooks *privateMemoryLifecycleHooks) *C
 
 	connection := newPrivateMemoryConnection(db, conn)
 	t.Cleanup(func() {
-		if err := connection.Close(); err != nil {
+		if err := connection.Close(); err != nil && !errors.Is(err, hooks.expectedCloseError) {
 			t.Errorf("close controlled private-memory database: %v", err)
 		}
 		privateMemoryLifecycleHooksByDSN.Delete(dsn)

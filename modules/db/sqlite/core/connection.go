@@ -13,26 +13,27 @@ import (
 
 // Connection is an opaque SQLite database handle exposed to Ferret.
 type Connection struct {
-	db            *sql.DB
-	memoryConn    *sql.Conn
-	memoryGate    chan struct{}
-	txs           map[*Transaction]struct{}
-	activeTx      *Transaction
-	memoryConnErr error
-	closeDone     chan struct{}
-	closeErr      error
-	mu            sync.Mutex
-	id            uint64
-	closed        bool
+	db              *sql.DB
+	memoryConn      *sql.Conn
+	memoryGate      chan struct{}
+	txs             map[*Transaction]struct{}
+	activeTx        *Transaction
+	memoryConnErr   error
+	closeStarted    chan struct{}
+	closeDone       chan struct{}
+	closeErr        error
+	mu              sync.Mutex
+	id              uint64
+	closed          bool
 }
 
 // NewConnection creates a tracked SQLite connection handle.
 func NewConnection(db *sql.DB) *Connection {
 	return &Connection{
-		db:        db,
-		txs:       make(map[*Transaction]struct{}),
-		closeDone: make(chan struct{}),
-		id:        newResourceID(),
+		db:           db,
+		txs:          make(map[*Transaction]struct{}),
+		closeDone:    make(chan struct{}),
+		id:           newResourceID(),
 	}
 }
 
@@ -40,6 +41,7 @@ func newPrivateMemoryConnection(db *sql.DB, conn *sql.Conn) *Connection {
 	connection := NewConnection(db)
 	connection.memoryConn = conn
 	connection.memoryGate = make(chan struct{}, 1)
+	connection.closeStarted = make(chan struct{})
 
 	return connection
 }
@@ -115,24 +117,65 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 		return nil, err
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, OperationError("BEGIN", err)
+	}
+
+	transactionMayBeActive, stateErr := probePrivateTransactionState(conn)
+	if stateErr != nil {
+		c.recordMemoryConnectionError(stateErr)
+		if !transactionMayBeActive {
+			c.markMemoryConnectionUnusable(stateErr)
+
+			return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, stateErr))
+		}
+
+		return nil, OperationError("BEGIN", errors.Join(errMemoryTransactionActive, stateErr))
+	}
+	if transactionMayBeActive {
+		return nil, OperationError("BEGIN", errMemoryTransactionActive)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, OperationError("BEGIN", err)
+	}
+
 	_, err = conn.ExecContext(ctx, "BEGIN")
 	if err != nil {
-		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
-			c.markMemoryConnectionUnusable(rollbackErr)
+		transactionMayBeActive, stateErr := probePrivateTransactionState(conn)
+		if stateErr != nil {
+			if !transactionMayBeActive {
+				terminalErr := errors.Join(err, stateErr)
+				c.markMemoryConnectionUnusable(terminalErr)
 
-			return nil, OperationError("BEGIN", errors.Join(err, rollbackErr))
+				return nil, OperationError("BEGIN", errors.Join(errMemoryHandleUnusable, terminalErr, ctx.Err()))
+			}
+			if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
+				terminalErr := errors.Join(err, stateErr, rollbackErr)
+				c.markMemoryConnectionUnusable(terminalErr)
+
+				return nil, OperationError("BEGIN", errors.Join(terminalErr, ctx.Err()))
+			}
+		} else if transactionMayBeActive {
+			if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
+				terminalErr := errors.Join(err, rollbackErr)
+				c.markMemoryConnectionUnusable(terminalErr)
+
+				return nil, OperationError("BEGIN", errors.Join(terminalErr, ctx.Err()))
+			}
 		}
 
 		c.recordMemoryConnectionError(err)
 
-		return nil, OperationError("BEGIN", err)
+		return nil, OperationError("BEGIN", errors.Join(err, ctx.Err()))
 	}
 
 	if err := ctx.Err(); err != nil {
 		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
-			c.markMemoryConnectionUnusable(rollbackErr)
+			terminalErr := errors.Join(err, rollbackErr)
+			c.markMemoryConnectionUnusable(terminalErr)
 
-			return nil, OperationError("BEGIN", errors.Join(err, rollbackErr))
+			return nil, OperationError("BEGIN", terminalErr)
 		}
 
 		return nil, OperationError("BEGIN", err)
@@ -141,9 +184,10 @@ func (c *Connection) Begin(ctx context.Context) (*Transaction, error) {
 	tx := newPrivateMemoryTransaction(c, conn)
 	if err := c.addTransaction(tx); err != nil {
 		if rollbackErr := c.rollbackPrivateBegin(conn); rollbackErr != nil {
-			c.markMemoryConnectionUnusable(rollbackErr)
+			terminalErr := errors.Join(err, rollbackErr)
+			c.markMemoryConnectionUnusable(terminalErr)
 
-			return nil, errors.Join(err, OperationError("ROLLBACK", rollbackErr))
+			return nil, errors.Join(err, OperationError("ROLLBACK", terminalErr))
 		}
 
 		return nil, err
@@ -181,6 +225,9 @@ func (c *Connection) Close() error {
 	}
 
 	c.closed = true
+	if c.closeStarted != nil {
+		close(c.closeStarted)
+	}
 	txs := make([]*Transaction, 0, len(c.txs))
 
 	for tx := range c.txs {

@@ -19,6 +19,13 @@ func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query stri
 
 	switch normalizeLifecycleCommand(query) {
 	case "BEGIN":
+		if c.hooks.waitBeforeBegin {
+			c.hooks.signalBeginStarted()
+			<-ctx.Done()
+
+			return nil, ctx.Err()
+		}
+
 		result, err := execer.ExecContext(ctx, query, args)
 		if err != nil {
 			return nil, err
@@ -28,10 +35,13 @@ func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query stri
 			c.hooks.signalBeginStarted()
 			<-ctx.Done()
 
-			return nil, ctx.Err()
+			return result, nil
 		}
 
 		return result, nil
+
+	case "COMMIT":
+		c.hooks.signalCommitStarted()
 
 	case "ROLLBACK":
 		if c.hooks.rollbackStarted != nil {

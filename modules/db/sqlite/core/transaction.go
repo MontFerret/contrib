@@ -157,7 +157,7 @@ func (t *Transaction) Close() error {
 	}
 
 	t.mu.Lock()
-	t.completeLocked(false, err)
+	t.completeLocked(false, err, false)
 	t.mu.Unlock()
 
 	if err != nil {
@@ -294,7 +294,7 @@ func (t *Transaction) finishPooled(operation string, complete func(*sql.Tx) erro
 			err = nil
 		}
 		t.mu.Lock()
-		t.completeLocked(false, err)
+		t.completeLocked(false, err, false)
 		t.mu.Unlock()
 
 		return OperationError(operation, errors.Join(contextErr, err))
@@ -305,7 +305,7 @@ func (t *Transaction) finishPooled(operation string, complete func(*sql.Tx) erro
 	err := complete(tx)
 
 	t.mu.Lock()
-	t.completeLocked(false, err)
+	t.completeLocked(false, err, false)
 	t.mu.Unlock()
 
 	if err != nil {
@@ -350,7 +350,7 @@ func (t *Transaction) closeFromParent() error {
 	}
 
 	t.mu.Lock()
-	t.completeLocked(true, err)
+	t.completeLocked(true, err, false)
 	t.mu.Unlock()
 
 	return err
@@ -402,17 +402,13 @@ func (t *Transaction) rollbackAfterContextCancellation(ctx context.Context) {
 	}
 
 	t.mu.Lock()
-	t.completeLocked(false, err)
+	t.completeLocked(false, err, false)
 	t.mu.Unlock()
 }
 
 func (t *Transaction) finishedError(operation string) error {
-	if t.completionErr != nil {
-		return OperationError(operation, t.completionErr)
-	}
-
-	if t.contextErr != nil {
-		return OperationError(operation, t.contextErr)
+	if err := errors.Join(t.contextErr, t.completionErr); err != nil {
+		return OperationError(operation, err)
 	}
 
 	return OperationError(operation, errTransactionDone)
@@ -434,7 +430,15 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 			t.closedByParent = true
 		}
 		if options.returnIfFinished {
+			err := t.completionErr
+			if !options.suppressContextError {
+				err = errors.Join(t.contextErr, err)
+			}
 			t.mu.Unlock()
+
+			if err != nil {
+				return OperationError(operation, err)
+			}
 
 			return nil
 		}
@@ -455,24 +459,43 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 	}
 
 	conn := t.privateConn
+	lifetimeCtx := t.lifetimeCtx
 	t.mu.Unlock()
 
 	if conn == nil {
 		return OperationError(operation, errTransactionDone)
 	}
 
-	_, completionErr := conn.ExecContext(context.Background(), completionOperation)
-
-	t.mu.Lock()
-	t.completeLocked(options.closedByParent, completionErr)
-	t.mu.Unlock()
-
-	if completionErr != nil {
-		return OperationError(completionOperation, completionErr)
+	completionCtx := context.Background()
+	if completionOperation == "COMMIT" && lifetimeCtx != nil {
+		completionCtx = lifetimeCtx
 	}
 
-	if options.contextErr != nil && !options.suppressContextError {
-		return OperationError(operation, options.contextErr)
+	_, completionErr := conn.ExecContext(completionCtx, completionOperation)
+	var cleanupErr error
+	terminal := completionOperation == "ROLLBACK" && completionErr != nil
+	if completionOperation == "COMMIT" && completionErr != nil {
+		if contextErr := completionCtx.Err(); contextErr != nil {
+			options.contextErr = errors.Join(options.contextErr, contextErr)
+		}
+
+		_, cleanupErr = conn.ExecContext(context.Background(), "ROLLBACK")
+		terminal = cleanupErr != nil
+	}
+
+	recordedErr := errors.Join(completionErr, cleanupErr)
+
+	t.mu.Lock()
+	t.contextErr = options.contextErr
+	t.completeLocked(options.closedByParent, recordedErr, terminal)
+	t.mu.Unlock()
+
+	returnErr := recordedErr
+	if !options.suppressContextError {
+		returnErr = errors.Join(options.contextErr, returnErr)
+	}
+	if returnErr != nil {
+		return OperationError(operation, returnErr)
 	}
 
 	return nil
@@ -506,7 +529,7 @@ func (t *Transaction) releaseOperation() {
 	<-t.operationGate
 }
 
-func (t *Transaction) completeLocked(parent bool, err error) {
+func (t *Transaction) completeLocked(parent bool, err error, terminal bool) {
 	if t.parent.isClosed() {
 		parent = true
 	}
@@ -523,7 +546,7 @@ func (t *Transaction) completeLocked(parent bool, err error) {
 		t.stopContext = nil
 	}
 
-	if err != nil {
+	if terminal && err != nil {
 		t.parent.markMemoryConnectionUnusable(err)
 	}
 

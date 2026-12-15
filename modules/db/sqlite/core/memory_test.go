@@ -26,61 +26,43 @@ type heldSQLiteQueryState struct {
 }
 
 var (
-	queryStartedFunctionRegistration sync.Once
-	queryStartedFunctionError        error
-	queryStartedStates               sync.Map
-	heldSQLiteQueryRegistration      sync.Once
-	heldSQLiteQueryError             error
-	heldSQLiteQueries                sync.Map
+	queryStartedStates sync.Map
+	heldSQLiteQueries  sync.Map
 )
 
-func installQueryStartedFunction(t *testing.T) {
-	t.Helper()
+func registerQueryStartedFunction() error {
+	return sqlite.RegisterScalarFunction("ferret_test_query_started", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		queryID := args[0].(int64)
+		stateValue, ok := queryStartedStates.Load(queryID)
+		if !ok {
+			return nil, errors.New("query-started SQLite state not found")
+		}
 
-	queryStartedFunctionRegistration.Do(func() {
-		queryStartedFunctionError = sqlite.RegisterScalarFunction("ferret_test_query_started", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			queryID := args[0].(int64)
-			stateValue, ok := queryStartedStates.Load(queryID)
-			if !ok {
-				return nil, errors.New("query-started SQLite state not found")
-			}
-
-			state := stateValue.(*queryStartedTestState)
-			state.enteredOnce.Do(func() {
-				close(state.entered)
-			})
-
-			return int64(1), nil
+		state := stateValue.(*queryStartedTestState)
+		state.enteredOnce.Do(func() {
+			close(state.entered)
 		})
+
+		return int64(1), nil
 	})
-	if queryStartedFunctionError != nil {
-		t.Fatalf("register query-started SQLite function: %v", queryStartedFunctionError)
-	}
 }
 
-func installHeldSQLiteQuery(t *testing.T) {
-	t.Helper()
+func registerHeldSQLiteQuery() error {
+	return sqlite.RegisterScalarFunction("ferret_test_hold_query", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		queryID := args[0].(int64)
+		stateValue, ok := heldSQLiteQueries.Load(queryID)
+		if !ok {
+			return nil, errors.New("held SQLite query state not found")
+		}
 
-	heldSQLiteQueryRegistration.Do(func() {
-		heldSQLiteQueryError = sqlite.RegisterScalarFunction("ferret_test_hold_query", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			queryID := args[0].(int64)
-			stateValue, ok := heldSQLiteQueries.Load(queryID)
-			if !ok {
-				return nil, errors.New("held SQLite query state not found")
-			}
-
-			state := stateValue.(*heldSQLiteQueryState)
-			state.enteredOnce.Do(func() {
-				close(state.entered)
-			})
-			<-state.release
-
-			return int64(1), nil
+		state := stateValue.(*heldSQLiteQueryState)
+		state.enteredOnce.Do(func() {
+			close(state.entered)
 		})
+		<-state.release
+
+		return int64(1), nil
 	})
-	if heldSQLiteQueryError != nil {
-		t.Fatalf("register held SQLite query function: %v", heldSQLiteQueryError)
-	}
 }
 
 func TestPrivateMemoryDatabasesAreIsolated(t *testing.T) {
@@ -228,36 +210,40 @@ func TestPrivateMemoryBeginFailureReleasesTransactionAdmission(t *testing.T) {
 	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
 	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("baseline"))
 
-	if _, err := db.memoryConn.ExecContext(ctx, `BEGIN`); err != nil {
-		t.Fatalf("start conflicting transaction: %v", err)
-	}
-	if _, err := db.memoryConn.ExecContext(ctx, `INSERT INTO users(name) VALUES (?)`, "uncommitted"); err != nil {
-		t.Fatalf("insert into conflicting transaction: %v", err)
-	}
+	for _, control := range []struct {
+		begin string
+		end   string
+	}{
+		{begin: "BEGIN", end: "COMMIT"},
+		{begin: "SAVEPOINT outer_tx", end: "RELEASE outer_tx"},
+	} {
+		queryExecForTest(t, ctx, db, control.begin)
+		queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("pending"))
 
-	if _, err := db.Begin(ctx); err == nil {
-		t.Fatal("expected begin to fail while SQLite already has a transaction")
-	}
-	if db.activeTx != nil {
-		t.Fatal("failed begin left a transaction reservation")
-	}
+		if _, err := db.Begin(ctx); !errors.Is(err, errMemoryTransactionActive) {
+			t.Fatalf("expected module begin to reject caller transaction %q, got %v", control.begin, err)
+		}
 
-	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
-	assertArrayLen(t, ctx, rows, 1)
-	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString("baseline") {
-		t.Fatalf("expected failed begin to roll back the pre-existing transaction, got %v", got)
-	}
+		rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users WHERE name = ?`, runtime.NewString("pending"))
+		assertArrayLen(t, ctx, rows, 1)
+		queryExecForTest(t, ctx, db, control.end)
 
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		t.Fatalf("begin failed after the earlier begin error: %v", err)
-	}
-	if err := tx.Rollback(); err != nil {
-		t.Fatalf("rollback after recovered begin failed: %v", err)
+		rows = queryRowsForTest(t, ctx, db, `SELECT name FROM users WHERE name = ?`, runtime.NewString("pending"))
+		assertArrayLen(t, ctx, rows, 1)
+
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin failed after completing caller transaction %q: %v", control.begin, err)
+		}
+		if err := tx.Rollback(); err != nil {
+			t.Fatalf("rollback after caller transaction %q failed: %v", control.begin, err)
+		}
+
+		queryExecForTest(t, ctx, db, `DELETE FROM users WHERE name = ?`, runtime.NewString("pending"))
 	}
 }
 
-func TestPrivateMemoryCommitFailureLeavesHandleTerminal(t *testing.T) {
+func TestPrivateMemoryCommitFailureRollsBackAndKeepsHandleUsable(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -280,12 +266,18 @@ func TestPrivateMemoryCommitFailureLeavesHandleTerminal(t *testing.T) {
 		t.Fatal("failed commit left a transaction reservation")
 	}
 
+	rows := queryRowsForTest(t, ctx, db, `SELECT parent_id FROM children`)
+	assertArrayLen(t, ctx, rows, 0)
+
 	_, err = db.Query(ctx, runtime.Query{
 		Kind:       runtime.NewString("sql"),
 		Expression: runtime.NewString(`SELECT 1`),
 	})
-	if !errors.Is(err, errMemoryHandleUnusable) {
-		t.Fatalf("expected failed commit to leave the private handle terminal, got %v", err)
+	if errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected successful rollback cleanup to preserve the private handle, got %v", err)
+	}
+	if err != nil {
+		t.Fatalf("parent query after a safely rolled-back commit failure: %v", err)
 	}
 
 	if err := db.Close(); err != nil {
@@ -298,8 +290,6 @@ func TestPrivateMemoryCommitFailureLeavesHandleTerminal(t *testing.T) {
 
 func TestPrivateMemoryTransactionContextCancellationInterruptsInFlightQuery(t *testing.T) {
 	t.Parallel()
-
-	installQueryStartedFunction(t)
 
 	ctx := context.Background()
 	db := openMemoryDB(t, ctx)

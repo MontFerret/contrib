@@ -187,7 +187,7 @@ db::sqlite::commit(tx)
 
 Active transactions roll back during cleanup if they are not committed or rolled back explicitly. Using a finished transaction returns a runtime error.
 
-For `memory: true`, one database handle owns one dedicated SQLite connection for its lifetime. Separate opens remain isolated. While a transaction is active, use `tx` for operations that belong to it: queries through `db` and another `begin(db)` return an error immediately. Commit, rollback, or close the transaction before using the parent handle again. The parent is usable after transaction completion only while its dedicated connection remains valid; connection loss is reported as an error and never opens a replacement empty database. If transaction completion fails, the handle fails closed rather than risk reusing an uncertain transaction state.
+For `memory: true`, one database handle owns one dedicated SQLite connection for its lifetime. Separate opens remain isolated. While a transaction is active, use `tx` for operations that belong to it: queries through `db` and another `begin(db)` return an error immediately. If SQL `BEGIN` or `SAVEPOINT` has already opened a transaction through the parent handle, `begin(db)` is rejected without changing that transaction or its pending writes. Commit, rollback, or close the transaction before using the parent handle again. The parent is usable after transaction completion only while its dedicated connection remains valid; connection loss is reported as an error and never opens a replacement empty database. If completion or cleanup leaves the transaction state uncertain, the handle fails closed rather than risk reusing it.
 
 ## Behavior Notes
 
