@@ -11,7 +11,7 @@ type privateMemoryLifecycleConn struct {
 	hooks *privateMemoryLifecycleHooks
 }
 
-func (c *privateMemoryLifecycleConn) Begin() (driver.Tx, error) {
+func (c *privateMemoryLifecycleConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
 	if c.hooks.probeBeginError != nil {
 		if c.hooks.probeBeginTypedNil {
 			var tx *privateMemoryProbeTx
@@ -22,9 +22,14 @@ func (c *privateMemoryLifecycleConn) Begin() (driver.Tx, error) {
 		return nil, c.hooks.probeBeginError
 	}
 
-	tx, err := c.Conn.Begin()
+	beginTxConn, ok := c.Conn.(driver.ConnBeginTx)
+	if !ok {
+		return nil, errors.New("underlying SQLite connection does not support ConnBeginTx")
+	}
+
+	tx, err := beginTxConn.BeginTx(ctx, opts)
 	if err != nil {
-		return nil, err
+		return tx, err
 	}
 
 	if c.hooks.probeBeginAfterErr != nil {
@@ -64,6 +69,9 @@ func (c *privateMemoryLifecycleConn) ExecContext(ctx context.Context, query stri
 		if c.hooks.waitAfterBegin {
 			c.hooks.signalBeginStarted()
 			<-ctx.Done()
+			if c.hooks.returnContextAfterBegin {
+				return nil, ctx.Err()
+			}
 
 			return result, nil
 		}

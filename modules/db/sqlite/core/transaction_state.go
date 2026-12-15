@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
@@ -23,7 +24,12 @@ func probePrivateTransactionState(conn *sql.Conn) privateTransactionInspection {
 			return errors.New("SQLite driver connection does not support transaction inspection")
 		}
 
-		probe, err := driverConn.Begin()
+		beginTxConn, ok := driverConn.(driver.ConnBeginTx)
+		if !ok {
+			return errors.New("SQLite driver connection does not support ConnBeginTx transaction inspection")
+		}
+
+		probe, err := beginTxConn.BeginTx(context.Background(), driver.TxOptions{})
 		inspection.started = hasDriverTransaction(probe)
 
 		if err != nil {

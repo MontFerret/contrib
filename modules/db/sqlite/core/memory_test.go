@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -269,6 +270,24 @@ func TestPrivateMemoryBeginProbeFailureIsNotClassifiedAsActive(t *testing.T) {
 	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("rollback after an unrelated probe failure: %v", err)
+	}
+}
+
+func TestPrivateMemoryBeginProbeRequiresConnBeginTx(t *testing.T) {
+	t.Parallel()
+
+	hooks := &privateMemoryLifecycleHooks{unsupportedBeginTx: true}
+	db := openControlledMemoryDB(t, hooks)
+
+	_, err := db.Begin(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "does not support ConnBeginTx transaction inspection") {
+		t.Fatalf("expected a clear ConnBeginTx inspection error, got %v", err)
+	}
+	if !errors.Is(err, errMemoryTransactionStateUnknown) {
+		t.Fatalf("expected an unknown transaction-state error, got %v", err)
+	}
+	if errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("unsupported inspection interface incorrectly made the handle unusable: %v", err)
 	}
 }
 

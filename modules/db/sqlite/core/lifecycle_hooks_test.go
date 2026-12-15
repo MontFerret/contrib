@@ -3,23 +3,25 @@ package core
 import "sync"
 
 type privateMemoryLifecycleHooks struct {
-	beginStarted       chan struct{}
-	commitStarted      chan struct{}
-	rollbackStarted    chan struct{}
-	rollbackRelease    chan struct{}
-	probeBeginError    error
-	probeBeginTypedNil bool
-	probeBeginAfterErr error
-	probeRollbackError error
-	rollbackError      error
-	expectedCloseError error
-	waitBeforeBegin    bool
-	waitAfterBegin     bool
-	waitCommit         bool
-	beginStartedOnce   sync.Once
-	commitStartedOnce  sync.Once
-	rollbackOnce       sync.Once
-	releaseOnce        sync.Once
+	beginStarted            chan struct{}
+	commitStarted           chan struct{}
+	rollbackStarted         chan struct{}
+	rollbackRelease         chan struct{}
+	probeBeginError         error
+	probeBeginTypedNil      bool
+	probeBeginAfterErr      error
+	probeRollbackError      error
+	rollbackError           error
+	expectedCloseError      error
+	unsupportedBeginTx      bool
+	waitBeforeBegin         bool
+	waitAfterBegin          bool
+	returnContextAfterBegin bool
+	waitCommit              bool
+	beginStartedOnce        sync.Once
+	commitStartedOnce       sync.Once
+	rollbackOnce            sync.Once
+	releaseOnce             sync.Once
 }
 
 func (h *privateMemoryLifecycleHooks) signalBeginStarted() {

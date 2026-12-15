@@ -671,6 +671,87 @@ func TestPrivateMemoryBeginCancellationRollsBackBeforeParentAccess(t *testing.T)
 	}
 }
 
+func TestPrivateMemoryBeginCancellationErrorAfterExecutionMakesHandleUnusable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	hooks := &privateMemoryLifecycleHooks{
+		beginStarted:            make(chan struct{}),
+		waitAfterBegin:          true,
+		returnContextAfterBegin: true,
+	}
+	db := openControlledMemoryDB(t, hooks)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES (?)`, runtime.NewString("Grace"))
+
+	beginCtx, cancel := context.WithCancel(ctx)
+	type beginResult struct {
+		tx  *Transaction
+		err error
+	}
+	result := make(chan beginResult, 1)
+	beginFinished := false
+	defer func() {
+		cancel()
+		if beginFinished {
+			return
+		}
+
+		select {
+		case <-result:
+		case <-time.After(2 * time.Second):
+			t.Error("cancelled BEGIN did not stop during test cleanup")
+		}
+	}()
+	go func() {
+		tx, err := db.Begin(beginCtx)
+		result <- beginResult{tx: tx, err: err}
+	}()
+
+	select {
+	case <-hooks.beginStarted:
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("driver did not pause after executing BEGIN")
+	}
+
+	cancel()
+	select {
+	case got := <-result:
+		beginFinished = true
+		if got.tx != nil {
+			t.Fatalf("cancelled BEGIN returned a usable transaction: %v", got.tx)
+		}
+		if !errors.Is(got.err, context.Canceled) {
+			t.Fatalf("expected cancelled BEGIN, got %v", got.err)
+		}
+		if !errors.Is(got.err, errMemoryHandleUnusable) {
+			t.Fatalf("expected unconfirmed transaction state to make the handle unusable, got %v", got.err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("BEGIN state inspection did not finish after cancellation")
+	}
+
+	// Unlike the successful-return cancellation case, the driver reports an
+	// error after BEGIN took effect, leaving its state unconfirmed.
+	if _, err := db.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT name FROM users`),
+	}); !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected parent query to reject the unusable handle rather than use a replacement database, got %v", err)
+	}
+	if _, err := db.Begin(ctx); !errors.Is(err, errMemoryHandleUnusable) {
+		t.Fatalf("expected managed begin to reject the unusable handle, got %v", err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatalf("close unusable private-memory handle: %v", err)
+	}
+	if got := db.db.Stats().OpenConnections; got != 0 {
+		t.Fatalf("expected close to release the dedicated connection, got %d open connections", got)
+	}
+}
+
 func TestPrivateMemoryBeginCancellationBeforeExecutionPreservesParent(t *testing.T) {
 	t.Parallel()
 

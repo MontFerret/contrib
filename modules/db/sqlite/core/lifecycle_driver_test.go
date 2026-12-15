@@ -30,8 +30,13 @@ func (d privateMemoryLifecycleDriver) Open(name string) (driver.Conn, error) {
 		return nil, fmt.Errorf("private-memory lifecycle hooks not found for %q", name)
 	}
 
+	hooks := hooksValue.(*privateMemoryLifecycleHooks)
+	if hooks.unsupportedBeginTx {
+		return struct{ driver.Conn }{Conn: conn}, nil
+	}
+
 	return &privateMemoryLifecycleConn{
 		Conn:  conn,
-		hooks: hooksValue.(*privateMemoryLifecycleHooks),
+		hooks: hooks,
 	}, nil
 }
