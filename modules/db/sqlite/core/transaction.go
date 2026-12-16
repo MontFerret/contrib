@@ -408,11 +408,11 @@ func (t *Transaction) rollbackAfterContextCancellation(ctx context.Context) {
 }
 
 func (t *Transaction) finishedError(operation string) error {
-	if err := errors.Join(t.contextErr, t.completionErr); err != nil {
-		return OperationError(operation, err)
-	}
-
-	return OperationError(operation, errTransactionDone)
+	return OperationError(operation, errors.Join(
+		errTransactionDone,
+		t.contextErr,
+		t.completionErr,
+	))
 }
 
 func (t *Transaction) finishPrivate(operation string, options privateCompletionOptions) error {
@@ -475,19 +475,30 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 		cleanupErr = completionErr
 	}
 
-	terminal := cleanupErr != nil
 	if completionOperation == "COMMIT" && completionErr != nil {
 		if contextErr := completionCtx.Err(); contextErr != nil {
 			options.contextErr = errors.Join(options.contextErr, contextErr)
 		}
 
 		_, cleanupErr = conn.ExecContext(context.Background(), "ROLLBACK")
-		terminal = cleanupErr != nil
+	}
+
+	var rollbackInspectionErr error
+	terminal := false
+	if cleanupErr != nil {
+		inspection := probePrivateTransactionState(conn)
+		if inspection.err != nil || !inspection.inactive {
+			terminal = true
+			rollbackInspectionErr = errors.Join(errMemoryTransactionStateUnknown, inspection.err)
+			cleanupErr = errors.Join(cleanupErr, rollbackInspectionErr)
+		}
 	}
 
 	recordedErr := completionErr
 	if completionOperation == "COMMIT" {
 		recordedErr = errors.Join(completionErr, cleanupErr)
+	} else {
+		recordedErr = errors.Join(completionErr, rollbackInspectionErr)
 	}
 
 	t.mu.Lock()

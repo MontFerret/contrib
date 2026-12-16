@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
+	"modernc.org/sqlite"
 )
 
 func TestTransactionCommitPersistsChanges(t *testing.T) {
@@ -159,6 +160,184 @@ func TestTransactionRollbackDiscardsChanges(t *testing.T) {
 
 	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users`)
 	assertArrayLen(t, ctx, rows, 0)
+}
+
+func TestPrivateMemoryUniqueConstraintRollbackKeepsHandleUsable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT UNIQUE ON CONFLICT ROLLBACK)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES ('baseline')`)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction: %v", err)
+	}
+	queryExecForTest(t, ctx, tx, `INSERT INTO users(name) VALUES ('pending')`)
+
+	_, err = tx.QueryOne(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql_exec"),
+		Expression: runtime.NewString(`INSERT INTO users(name) VALUES ('baseline')`),
+	})
+	requireSQLiteDriverError(t, err)
+
+	rollbackErr := tx.Rollback()
+	requireSQLiteDriverError(t, rollbackErr)
+
+	assertOnlyUserName(t, ctx, db, "baseline")
+	assertManagedTransactionCanCommit(t, ctx, db)
+}
+
+func TestPrivateMemoryTriggerRollbackKeepsHandleUsable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+	queryExecForTest(t, ctx, db, `INSERT INTO users(name) VALUES ('baseline')`)
+	queryExecForTest(t, ctx, db, `
+		CREATE TRIGGER rollback_users BEFORE INSERT ON users
+		BEGIN
+			SELECT RAISE(ROLLBACK, 'trigger rollback');
+		END
+	`)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction: %v", err)
+	}
+
+	_, err = tx.QueryOne(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql_exec"),
+		Expression: runtime.NewString(`INSERT INTO users(name) VALUES ('rejected')`),
+	})
+	requireSQLiteDriverError(t, err)
+
+	closeErr := tx.Close()
+	requireSQLiteDriverError(t, closeErr)
+
+	assertOnlyUserName(t, ctx, db, "baseline")
+	assertManagedTransactionCanCommit(t, ctx, db)
+}
+
+func TestPrivateMemoryRawCommitKeepsHandleUsable(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openMemoryDB(t, ctx)
+	queryExecForTest(t, ctx, db, `CREATE TABLE users (name TEXT NOT NULL)`)
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction: %v", err)
+	}
+	queryExecForTest(t, ctx, tx, `INSERT INTO users(name) VALUES ('committed')`)
+	queryExecForTest(t, ctx, tx, `COMMIT`)
+
+	commitErr := tx.Commit()
+	requireSQLiteDriverError(t, commitErr)
+
+	assertOnlyUserName(t, ctx, db, "committed")
+	assertManagedTransactionCanCommit(t, ctx, db)
+}
+
+func TestFinishedCommitErrorsRetainDriverCause(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name   string
+		open   func(*testing.T, context.Context) *Connection
+		pooled bool
+	}{
+		{name: "private-memory", open: openMemoryDB},
+		{name: "pooled-file-backed", open: openFileDB, pooled: true},
+	} {
+		testCase := testCase
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			db := testCase.open(t, ctx)
+			if testCase.pooled {
+				// Pin the pool to the connection configured by PRAGMA below.
+				db.db.SetMaxOpenConns(1)
+			}
+
+			queryExecForTest(t, ctx, db, `PRAGMA foreign_keys = ON`)
+			queryExecForTest(t, ctx, db, `CREATE TABLE parents (id INTEGER PRIMARY KEY)`)
+			queryExecForTest(t, ctx, db, `CREATE TABLE children (parent_id INTEGER REFERENCES parents(id) DEFERRABLE INITIALLY DEFERRED)`)
+
+			tx, err := db.Begin(ctx)
+			if err != nil {
+				t.Fatalf("begin transaction: %v", err)
+			}
+			foreignKeys := queryRowsForTest(t, ctx, tx, `PRAGMA foreign_keys`)
+			if got := objectField(t, ctx, mustObjectAt(t, ctx, foreignKeys, 0), "foreign_keys"); got != runtime.NewInt(1) {
+				t.Fatalf("expected foreign keys enabled on the transaction connection, got %v", got)
+			}
+			queryExecForTest(t, ctx, tx, `INSERT INTO children(parent_id) VALUES (42)`)
+
+			commitErr := tx.Commit()
+			commitCause := requireSQLiteDriverError(t, commitErr)
+
+			assertFinishedCause := func(operation string, err error) {
+				t.Helper()
+
+				if !errors.Is(err, errTransactionDone) {
+					t.Errorf("%s error did not include transaction-finished cause: %v", operation, err)
+				}
+				if !errors.Is(err, commitCause) {
+					t.Errorf("%s error did not retain the original commit cause: %v", operation, err)
+				}
+				cause := requireSQLiteDriverError(t, err)
+				if cause.Code() != commitCause.Code() {
+					t.Errorf("%s error retained a different SQLite driver code: got %d, want %d", operation, cause.Code(), commitCause.Code())
+				}
+			}
+
+			assertFinishedCause("second commit", tx.Commit())
+
+			_, err = tx.Query(ctx, runtime.Query{
+				Kind:       runtime.NewString("sql"),
+				Expression: runtime.NewString(`SELECT 1`),
+			})
+			assertFinishedCause("query after commit", err)
+		})
+	}
+}
+
+func assertOnlyUserName(t *testing.T, ctx context.Context, db *Connection, expected string) {
+	t.Helper()
+
+	rows := queryRowsForTest(t, ctx, db, `SELECT name FROM users ORDER BY name`)
+	assertArrayLen(t, ctx, rows, 1)
+	if got := objectField(t, ctx, mustObjectAt(t, ctx, rows, 0), "name"); got != runtime.NewString(expected) {
+		t.Fatalf("expected only user %q to remain, got %v", expected, got)
+	}
+}
+
+func assertManagedTransactionCanCommit(t *testing.T, ctx context.Context, db *Connection) {
+	t.Helper()
+
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin transaction after SQLite rollback: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit transaction after SQLite rollback: %v", err)
+	}
+}
+
+func requireSQLiteDriverError(t *testing.T, err error) *sqlite.Error {
+	t.Helper()
+
+	var driverErr *sqlite.Error
+	if !errors.As(err, &driverErr) {
+		t.Fatalf("expected a SQLite driver error, got %v", err)
+	}
+
+	return driverErr
 }
 
 func TestTransactionAfterFinishFails(t *testing.T) {
