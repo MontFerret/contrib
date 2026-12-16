@@ -183,7 +183,19 @@ func TestPrivateMemoryUniqueConstraintRollbackKeepsHandleUsable(t *testing.T) {
 	requireSQLiteDriverError(t, err)
 
 	rollbackErr := tx.Rollback()
-	requireSQLiteDriverError(t, rollbackErr)
+	rollbackCause := requireSQLiteDriverError(t, rollbackErr)
+
+	if err := tx.Close(); err != nil {
+		t.Fatalf("first close after confirmed rollback: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("second close after confirmed rollback: %v", err)
+	}
+	_, err = tx.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	})
+	assertFinishedSQLiteDriverCause(t, err, rollbackCause)
 
 	assertOnlyUserName(t, ctx, db, "baseline")
 	assertManagedTransactionCanCommit(t, ctx, db)
@@ -215,7 +227,19 @@ func TestPrivateMemoryTriggerRollbackKeepsHandleUsable(t *testing.T) {
 	requireSQLiteDriverError(t, err)
 
 	closeErr := tx.Close()
-	requireSQLiteDriverError(t, closeErr)
+	closeCause := requireSQLiteDriverError(t, closeErr)
+
+	if err := tx.Close(); err != nil {
+		t.Fatalf("first repeated close after confirmed trigger rollback: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("second repeated close after confirmed trigger rollback: %v", err)
+	}
+	_, err = tx.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	})
+	assertFinishedSQLiteDriverCause(t, err, closeCause)
 
 	assertOnlyUserName(t, ctx, db, "baseline")
 	assertManagedTransactionCanCommit(t, ctx, db)
@@ -236,7 +260,19 @@ func TestPrivateMemoryRawCommitKeepsHandleUsable(t *testing.T) {
 	queryExecForTest(t, ctx, tx, `COMMIT`)
 
 	commitErr := tx.Commit()
-	requireSQLiteDriverError(t, commitErr)
+	commitCause := requireSQLiteDriverError(t, commitErr)
+
+	if err := tx.Close(); err != nil {
+		t.Fatalf("first close after confirmed raw commit: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("second close after confirmed raw commit: %v", err)
+	}
+	_, err = tx.Query(ctx, runtime.Query{
+		Kind:       runtime.NewString("sql"),
+		Expression: runtime.NewString(`SELECT 1`),
+	})
+	assertFinishedSQLiteDriverCause(t, err, commitCause)
 
 	assertOnlyUserName(t, ctx, db, "committed")
 	assertManagedTransactionCanCommit(t, ctx, db)
@@ -338,6 +374,20 @@ func requireSQLiteDriverError(t *testing.T, err error) *sqlite.Error {
 	}
 
 	return driverErr
+}
+
+func assertFinishedSQLiteDriverCause(t *testing.T, err error, original *sqlite.Error) {
+	t.Helper()
+
+	if !errors.Is(err, errTransactionDone) {
+		t.Fatalf("expected a finished-transaction error, got %v", err)
+	}
+	if !errors.Is(err, original) {
+		t.Fatalf("finished-transaction error did not retain the original SQLite cause: %v", err)
+	}
+	if cause := requireSQLiteDriverError(t, err); cause.Code() != original.Code() {
+		t.Fatalf("finished-transaction error retained SQLite code %d, want %d", cause.Code(), original.Code())
+	}
 }
 
 func TestTransactionAfterFinishFails(t *testing.T) {
@@ -463,6 +513,12 @@ func TestPrivateMemoryRollbackFailureLeavesHandleTerminal(t *testing.T) {
 	if _, err := db.Begin(ctx); !errors.Is(err, errMemoryHandleUnusable) {
 		t.Fatalf("expected begin to reject the terminal private handle, got %v", err)
 	}
+	if err := tx.Close(); !errors.Is(err, injectedErr) {
+		t.Fatalf("expected transaction close to preserve the injected rollback failure, got %v", err)
+	}
+	if err := tx.Close(); !errors.Is(err, injectedErr) {
+		t.Fatalf("expected repeated transaction close to preserve the injected rollback failure, got %v", err)
+	}
 	if got := db.db.Stats().OpenConnections; got != 1 {
 		t.Fatalf("expected the terminal handle to retain only its original connection, got %d", got)
 	}
@@ -519,6 +575,9 @@ func TestPrivateMemoryCancellationRollbackRetainsBothErrors(t *testing.T) {
 	}
 	if err := tx.Close(); !errors.Is(err, injectedErr) {
 		t.Fatalf("expected transaction close to expose the driver rollback failure, got %v", err)
+	}
+	if err := tx.Close(); !errors.Is(err, injectedErr) {
+		t.Fatalf("expected repeated transaction close to expose the driver rollback failure, got %v", err)
 	}
 }
 
@@ -1059,6 +1118,9 @@ func TestPrivateMemoryCancellationRollbackRacesParentClose(t *testing.T) {
 
 	if err := tx.Close(); !errors.Is(err, injectedErr) {
 		t.Fatalf("expected transaction close to expose the driver rollback failure, got %v", err)
+	}
+	if err := tx.Close(); !errors.Is(err, injectedErr) {
+		t.Fatalf("expected repeated transaction close to expose the driver rollback failure, got %v", err)
 	}
 }
 

@@ -504,6 +504,9 @@ func (t *Transaction) finishPrivate(operation string, options privateCompletionO
 	t.mu.Lock()
 	t.contextErr = options.contextErr
 	t.cleanupErr = cleanupErr
+	if !terminal {
+		t.cleanupErr = nil
+	}
 	t.completeLocked(options.closedByParent, recordedErr, terminal)
 	t.mu.Unlock()
 
