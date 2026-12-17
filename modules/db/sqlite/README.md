@@ -187,9 +187,14 @@ db::sqlite::commit(tx)
 
 Active transactions roll back during cleanup if they are not committed or rolled back explicitly. Using a finished transaction returns a runtime error.
 
+For `memory: true`, one database handle owns one dedicated SQLite connection for its lifetime. Separate opens remain isolated. While a transaction is active, use `tx` for operations that belong to it: queries through `db` and another `begin(db)` return an error immediately. If SQL `BEGIN` or `SAVEPOINT` has already opened a transaction through the parent handle, `begin(db)` is rejected without changing that transaction or its pending writes. Commit, rollback, or close the transaction before using the parent handle again. The parent is usable after transaction completion only while its dedicated connection remains valid; connection loss is reported as an error and never opens a replacement empty database. If completion or cleanup leaves the transaction state uncertain, the handle fails closed rather than risk reusing it.
+
+The pinned SQLite driver exposes no public transaction-state inspection API. If the private-memory state probe cannot confirm an idle connection, `begin(db)` returns a state-unknown error rather than claiming a transaction is active, and it does not roll back a caller-owned transaction. If a probe transaction starts but its rollback fails, the handle becomes unusable.
+
 ## Behavior Notes
 
 - SQL is never rewritten and `LIMIT` is never appended automatically.
+- A private in-memory database exists only while its dedicated SQLite connection remains alive. The handle does not replace a lost connection with a new, empty database.
 - SQL `NULL` maps to Ferret `NONE`.
 - Driver `time.Time` results from `DATE`, `DATETIME`, and `TIMESTAMP` columns map to Ferret `DateTime`. `DateTime` query parameters are passed to the driver as `time.Time`, without changing their time zone or fractional seconds.
 - By default, the SQLite driver stores `time.Time` values using Go's `Time.String()` format. Date-like text in a `TEXT` column remains a `String`; the module does not parse strings as dates. The driver returns a `DateTime` only when it recognizes the stored format. A fixed-offset value with an unrecognized timezone label can fall back to a `String`.

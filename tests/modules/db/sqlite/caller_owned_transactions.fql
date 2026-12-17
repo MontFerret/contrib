@@ -1,0 +1,54 @@
+let beginDB = db::sqlite::open({ memory: true })
+let beginCreate = query one `CREATE TABLE users (name TEXT NOT NULL)` in beginDB using sql_exec
+let beginOuter = query one `BEGIN` in beginDB using sql_exec
+let beginInsert = query one `INSERT INTO users(name) VALUES (?)` in beginDB using sql_exec with {
+  params: ["begin-owned"]
+}
+let beginRejected = db::sqlite::begin(beginDB) on error return "managed begin rejected"
+let beginPendingRows = query `SELECT name FROM users` in beginDB using sql
+let beginCommit = query one `COMMIT` in beginDB using sql_exec
+let beginCommittedRows = query `SELECT name FROM users` in beginDB using sql
+let beginRecovery = db::sqlite::begin(beginDB)
+let beginRecoveryCommit = db::sqlite::commit(beginRecovery)
+let beginClosed = db::sqlite::close(beginDB)
+
+let savepointDB = db::sqlite::open({ memory: true })
+let savepointCreate = query one `CREATE TABLE users (name TEXT NOT NULL)` in savepointDB using sql_exec
+let savepointOuter = query one `SAVEPOINT outer_tx` in savepointDB using sql_exec
+let savepointInsert = query one `INSERT INTO users(name) VALUES (?)` in savepointDB using sql_exec with {
+  params: ["savepoint-owned"]
+}
+let savepointRejected = db::sqlite::begin(savepointDB) on error return "managed begin rejected"
+let savepointPendingRows = query `SELECT name FROM users` in savepointDB using sql
+let savepointRelease = query one `RELEASE outer_tx` in savepointDB using sql_exec
+let savepointCommittedRows = query `SELECT name FROM users` in savepointDB using sql
+let savepointRecovery = db::sqlite::begin(savepointDB)
+let savepointRecoveryRollback = db::sqlite::rollback(savepointRecovery)
+let savepointClosed = db::sqlite::close(savepointDB)
+
+return t::eq(
+  [
+    beginRejected,
+    beginPendingRows,
+    beginCommittedRows,
+    beginRecoveryCommit,
+    beginClosed,
+    savepointRejected,
+    savepointPendingRows,
+    savepointCommittedRows,
+    savepointRecoveryRollback,
+    savepointClosed
+  ],
+  [
+    "managed begin rejected",
+    [{ name: "begin-owned" }],
+    [{ name: "begin-owned" }],
+    true,
+    true,
+    "managed begin rejected",
+    [{ name: "savepoint-owned" }],
+    [{ name: "savepoint-owned" }],
+    true,
+    true
+  ]
+)

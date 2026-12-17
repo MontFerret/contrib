@@ -2,13 +2,17 @@ package core
 
 import (
 	"context"
-
-	"github.com/ziflex/dbx"
+	"database/sql"
 
 	"github.com/MontFerret/ferret/v2/pkg/runtime"
 )
 
-func querySQL(ctx context.Context, operation string, runner dbx.Executor, q runtime.Query) (runtime.List, error) {
+type queryExecutor interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func querySQL(ctx context.Context, operation string, runner queryExecutor, q runtime.Query) (runtime.List, error) {
 	dialect, err := parseQueryDialect(string(q.Kind))
 	if err != nil {
 		return nil, OperationError(operation, err)
@@ -24,7 +28,7 @@ func querySQL(ctx context.Context, operation string, runner dbx.Executor, q runt
 	}
 }
 
-func queryRows(ctx context.Context, operation string, runner dbx.Executor, q runtime.Query) (runtime.List, error) {
+func queryRows(ctx context.Context, operation string, runner queryExecutor, q runtime.Query) (runtime.List, error) {
 	if err := validateDialect(string(q.Kind)); err != nil {
 		return nil, OperationError(operation, err)
 	}
@@ -48,7 +52,7 @@ func queryRows(ctx context.Context, operation string, runner dbx.Executor, q run
 	return out, nil
 }
 
-func queryExec(ctx context.Context, operation string, runner dbx.Executor, q runtime.Query) (runtime.List, error) {
+func queryExec(ctx context.Context, operation string, runner queryExecutor, q runtime.Query) (runtime.List, error) {
 	params, err := parseParams(ctx, q.Params)
 	if err != nil {
 		return nil, OperationError(operation, err)

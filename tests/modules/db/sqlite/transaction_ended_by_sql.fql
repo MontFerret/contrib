@@ -1,0 +1,74 @@
+let uniqueDB = db::sqlite::open({ memory: true })
+let uniqueCreate = query one `CREATE TABLE users (name TEXT UNIQUE ON CONFLICT ROLLBACK)` in uniqueDB using sql_exec
+let uniqueBaseline = query one `INSERT INTO users(name) VALUES ('baseline')` in uniqueDB using sql_exec
+let uniqueTx = db::sqlite::begin(uniqueDB)
+let uniquePending = query one `INSERT INTO users(name) VALUES ('pending')` in uniqueTx using sql_exec
+let uniqueConflict = query one `INSERT INTO users(name) VALUES ('baseline')` in uniqueTx using sql_exec on error return "unique conflict"
+let uniqueRollback = db::sqlite::rollback(uniqueTx) on error return "rollback after automatic rollback"
+let uniqueRows = query `SELECT name FROM users ORDER BY name` in uniqueDB using sql
+let uniqueNext = db::sqlite::begin(uniqueDB)
+let uniqueNextCommit = db::sqlite::commit(uniqueNext)
+let uniqueClosed = db::sqlite::close(uniqueDB)
+
+let triggerDB = db::sqlite::open({ memory: true })
+let triggerCreate = query one `CREATE TABLE users (name TEXT NOT NULL)` in triggerDB using sql_exec
+let triggerBaseline = query one `INSERT INTO users(name) VALUES ('baseline')` in triggerDB using sql_exec
+let triggerInstall = query one `
+  CREATE TRIGGER rollback_users BEFORE INSERT ON users
+  BEGIN
+    SELECT RAISE(ROLLBACK, 'trigger rollback');
+  END
+` in triggerDB using sql_exec
+let triggerTx = db::sqlite::begin(triggerDB)
+let triggerInsert = query one `INSERT INTO users(name) VALUES ('rejected')` in triggerTx using sql_exec on error return "trigger rollback"
+let triggerRollback = db::sqlite::rollback(triggerTx) on error return "rollback after trigger rollback"
+let triggerRows = query `SELECT name FROM users ORDER BY name` in triggerDB using sql
+let triggerNext = db::sqlite::begin(triggerDB)
+let triggerNextCommit = db::sqlite::commit(triggerNext)
+let triggerClosed = db::sqlite::close(triggerDB)
+
+let rawCommitDB = db::sqlite::open({ memory: true })
+let rawCommitCreate = query one `CREATE TABLE users (name TEXT NOT NULL)` in rawCommitDB using sql_exec
+let rawCommitTx = db::sqlite::begin(rawCommitDB)
+let rawCommitInsert = query one `INSERT INTO users(name) VALUES ('committed')` in rawCommitTx using sql_exec
+let rawCommitSql = query one `COMMIT` in rawCommitTx using sql_exec
+let rawCommitError = db::sqlite::commit(rawCommitTx) on error return "managed commit after raw commit"
+let rawCommitRows = query `SELECT name FROM users ORDER BY name` in rawCommitDB using sql
+let rawCommitNext = db::sqlite::begin(rawCommitDB)
+let rawCommitNextCommit = db::sqlite::commit(rawCommitNext)
+let rawCommitClosed = db::sqlite::close(rawCommitDB)
+
+return t::eq(
+  [
+    uniqueConflict,
+    uniqueRollback,
+    uniqueRows,
+    uniqueNextCommit,
+    uniqueClosed,
+    triggerInsert,
+    triggerRollback,
+    triggerRows,
+    triggerNextCommit,
+    triggerClosed,
+    rawCommitError,
+    rawCommitRows,
+    rawCommitNextCommit,
+    rawCommitClosed
+  ],
+  [
+    "unique conflict",
+    "rollback after automatic rollback",
+    [{ name: "baseline" }],
+    true,
+    true,
+    "trigger rollback",
+    "rollback after trigger rollback",
+    [{ name: "baseline" }],
+    true,
+    true,
+    "managed commit after raw commit",
+    [{ name: "committed" }],
+    true,
+    true
+  ]
+)

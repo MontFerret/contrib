@@ -5,7 +5,6 @@ go 1.26.0
 require (
 	github.com/MontFerret/contrib/pkg/common v0.2.0
 	github.com/MontFerret/ferret/v2 v2.0.0-alpha.64
-	github.com/ziflex/dbx v1.11.0
 	modernc.org/sqlite v1.61.1
 )
 
