@@ -2,6 +2,7 @@ package cdp
 
 import (
 	"context"
+	"net/url"
 
 	"github.com/mafredri/cdp"
 	"github.com/mafredri/cdp/devtool"
@@ -137,12 +138,12 @@ func (drv *Driver) beginPolicySession(ctx context.Context) (*policySession, cont
 }
 
 func (drv *Driver) createSessionManager(ctx context.Context, keepCookies bool, owned *policySession) (*cdpsession.Manager, error) {
-	ver, err := drv.dev.Version(ctx)
+	endpoint, err := drv.browserEndpoint(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "get browser endpoint")
 	}
 
-	conn, err := cdpsession.DialFlat(ctx, ver.WebSocketDebuggerURL, drv.dialOptions()...)
+	conn, err := cdpsession.DialFlat(ctx, endpoint, drv.dialOptions()...)
 	if err != nil {
 		return nil, errors.Wrap(err, "initialize driver")
 	}
@@ -178,17 +179,36 @@ func (drv *Driver) setDefaultParams(params drivers.Params) drivers.Params {
 }
 
 func (drv *Driver) openBrowser(ctx context.Context) (*rpcc.Conn, *cdp.Client, error) {
-	ver, err := drv.dev.Version(ctx)
+	endpoint, err := drv.browserEndpoint(ctx)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to initialize driver")
 	}
 
-	conn, err := rpcc.DialContext(ctx, ver.WebSocketDebuggerURL, drv.dialOptions()...)
+	conn, err := rpcc.DialContext(ctx, endpoint, drv.dialOptions()...)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to initialize driver")
 	}
 
 	return conn, cdp.NewClient(conn), nil
+}
+
+func (drv *Driver) browserEndpoint(ctx context.Context) (string, error) {
+	address := drv.options.Address
+	if isWebSocketAddress(address) {
+		parsed, err := url.Parse(address)
+		if err != nil || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+			return "", errors.New("invalid browser WebSocket address")
+		}
+
+		return address, nil
+	}
+
+	version, err := drv.dev.Version(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return version.WebSocketDebuggerURL, nil
 }
 
 func (drv *Driver) dialOptions() []rpcc.DialOption {

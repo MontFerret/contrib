@@ -83,7 +83,9 @@ The module ships with two driver implementations.
 | In-memory HTTP/HTML | `drivers/memory` | `memory` | Fetching static HTML, parsing raw HTML, CSS/XPath queries, and in-memory DOM reads or mutations. |
 | Chrome DevTools Protocol | `drivers/cdp` | `cdp` | JavaScript-rendered pages, browser interactions, navigation, scrolling, screenshots, PDFs, network events, and iframe-heavy pages. |
 
-The CDP driver connects to an already-running browser endpoint. By default it uses `http://localhost:9222`.
+The CDP driver connects to an already-running browser endpoint. By default it uses `http://localhost:9222`. An HTTP(S) address supplies the browser endpoint through `/json/version`. Pass a browser-level `ws://` or `wss://` URL to `cdp.WithAddress` when your browser host supplies one directly. Use the complete URL, including any path or query parameters. Read credential-bearing URLs from host configuration and keep them out of logs and source code.
+
+For an example of obtaining a remote URL, see [creating a CDP link for a virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation).
 
 One common local setup is to start Chrome or Chromium with remote debugging enabled:
 
