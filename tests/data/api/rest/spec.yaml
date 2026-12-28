@@ -14,6 +14,22 @@ paths:
         bodyTemplate: |
           <!DOCTYPE html>
           <html><body><p id="header">{{ with index .Headers "X-Ferret-Test" }}{{ index . 0 }}{{ end }}</p></body></html>
+  /missing-text:
+    get:
+      operationId: getMissingText
+      x-lab-mock:
+        status: 404
+        headers:
+          content-type: text/plain
+        bodyTemplate: "404 page not found"
+  /trailing-json:
+    get:
+      operationId: getTrailingJSON
+      x-lab-mock:
+        status: 200
+        headers:
+          content-type: application/json
+        bodyTemplate: '{"id":1} <!-- debug -->'
   /health:
     get:
       summary: Health check endpoint
