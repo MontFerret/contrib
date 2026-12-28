@@ -46,3 +46,45 @@ func TestDecodeJSONBodyEmpty(t *testing.T) {
 		t.Fatalf("expected NONE, got %s", value.String())
 	}
 }
+
+func TestDecodeJSONBodyTrailingData(t *testing.T) {
+	t.Parallel()
+
+	for _, body := range []string{
+		"404 page not found\n",
+		`{"id":1} <!-- debug -->`,
+		"true\nfalse",
+		"{}{}",
+		"[]]",
+		"null}",
+		"1\u00a0",
+	} {
+		if _, err := decodeJSONBody([]byte(body)); err == nil {
+			t.Errorf("expected a decode error for %q", body)
+		}
+	}
+}
+
+func TestDecodeJSONBodyTrailingWhitespace(t *testing.T) {
+	t.Parallel()
+
+	value, err := decodeJSONBody([]byte(" 9007199254740993 \t\r\n"))
+	if err != nil {
+		t.Fatalf("unexpected decode error: %v", err)
+	}
+
+	if value != runtime.NewInt(9007199254740993) {
+		t.Fatalf("expected the exact integer, got %v", value)
+	}
+}
+
+func BenchmarkDecodeJSONBody(b *testing.B) {
+	body := []byte("{\"id\":1,\"ratio\":1.5,\"items\":[2,\"two\"]}\r\n")
+	b.ReportAllocs()
+
+	for b.Loop() {
+		if _, err := decodeJSONBody(body); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

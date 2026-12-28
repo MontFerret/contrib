@@ -221,6 +221,11 @@ The returned value has the same full response shape with `ok: false`:
 }
 ```
 
+With JSON encoding, an empty or whitespace-only body returns `none`.
+Otherwise the body must contain exactly one JSON value. Trailing text or a second
+value causes a decode error even with `errorMode: "response"`.
+Use `responseEncoding: "text"` to read a plain-text body.
+
 ## Shortcut Queries
 
 For simple requests, the query shortcut can be used:

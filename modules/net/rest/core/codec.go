@@ -78,6 +78,12 @@ func decodeJSONBody(body []byte) (runtime.Value, error) {
 		return runtime.None, err
 	}
 
+	// Decode accepts a stream of values. A response body may contain
+	// only JSON whitespace after its first value.
+	if len(bytes.TrimLeft(body[decoder.InputOffset():], " \t\r\n")) != 0 {
+		return runtime.None, fmt.Errorf("unexpected data after JSON value")
+	}
+
 	normalized, err := normalizeJSONValue(decoded)
 	if err != nil {
 		return runtime.None, err
