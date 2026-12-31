@@ -497,3 +497,71 @@ func TestExtractSourceUsesTitleHintAsFallback(t *testing.T) {
 		t.Fatalf("unexpected siteName %+v", article.SiteName)
 	}
 }
+
+func TestExtractBlockBoundaries(t *testing.T) {
+	const first = "First paragraph has enough words to count as an article body for the extractor heuristics to accept it as content."
+	const second = "Second paragraph also has many words so that the readability scoring keeps it in the extracted output for sure."
+	const fragment = `<p>` + first + `</p><p>` + second + `</p><h2>Section</h2><ul><li>one</li><li>two</li></ul>` +
+		`<p>Third paragraph with a <a href="https://example.test/x">link</a> and <strong>bold</strong> text inside of it here.</p>`
+	const wantText = first + " " + second + " Section one two Third paragraph with a link and bold text inside of it here."
+	const wantMarkdown = first + "\n\n" + second + "\n\n## Section\n\n- one\n- two\n\n" +
+		"Third paragraph with a [link](https://example.test/x) and **bold** text inside of it here."
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"compact", fragment},
+		{"indented", strings.ReplaceAll(fragment, "><", ">\n  <")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			article := NewExtractor().Extract("<html><head><title>T</title></head><body><article><h1>T</h1>\n" +
+				tc.body + "</article></body></html>")
+
+			if got := valueOrEmpty(article.Text); got != wantText {
+				t.Errorf("text = %q, want %q", got, wantText)
+			}
+
+			if got := valueOrEmpty(article.Markdown); got != wantMarkdown {
+				t.Errorf("markdown = %q, want %q", got, wantMarkdown)
+			}
+
+			if got := valueOrEmpty(article.HTML); got != normalizeWhitespace(tc.body) {
+				t.Errorf("html = %q, want %q", got, normalizeWhitespace(tc.body))
+			}
+
+			if valueOrEmpty(article.Title) != "T" || valueOrEmpty(article.Excerpt) != first {
+				t.Errorf("unexpected title %q or excerpt %q", valueOrEmpty(article.Title), valueOrEmpty(article.Excerpt))
+			}
+
+			if article.WordCount == nil || *article.WordCount != len(strings.Fields(wantText)) {
+				t.Error("word count should reflect the separated text")
+			}
+		})
+	}
+}
+
+func TestCleanCandidateText(t *testing.T) {
+	extractor := NewExtractor()
+
+	for _, tc := range []struct {
+		name string
+		body string
+		want string
+	}{
+		{"nested blocks", `before<section><div>first</div>second<blockquote>third</blockquote></section>after`, "before first second third after"},
+		{"nested lists", `<ol><li>one<ul><li>two</li><li>three</li></ul>four</li><li>five</li></ol>`, "one two three four five"},
+		{"whitespace", " \t<p> first  line </p>\n <p>  </p><p>second<br>line</p> ", "first line second line"},
+		{"inline", `<p>pre<a href="/x">fix</a><strong>ed</strong>, <em>co</em>operate<span>!</span></p>`, "prefixed, cooperate!"},
+		{"table", `<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>`, "A B 1 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := mustArticleDocument(t, "<article>"+tc.body+"</article>")
+			body := extractor.cleanCandidate(doc.Find("article"), nil, nil)
+
+			if got := valueOrEmpty(body.Text); got != tc.want {
+				t.Errorf("text = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
