@@ -34,7 +34,12 @@ func readCellValue(file *excelize.File, sheet, cell string) (runtime.Value, erro
 			return date, nil
 		}
 
-		return inferCachedFormulaValue(value), nil
+		// SpreadsheetML defaults a missing cell type to numeric, including 0 and 1.
+		if number, err := numericCellValue(value); err == nil {
+			return number, nil
+		}
+
+		return runtime.NewString(value), nil
 	}
 
 	if cellType == excelize.CellTypeError {

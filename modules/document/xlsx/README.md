@@ -146,6 +146,8 @@ Reads return deterministic scalar Ferret values:
 - other number -> `Float`;
 - explicit Excel date cells or cells with built-in date/time styles -> `DateTime` when the serial value can be decoded.
 
+When a cell omits the XLSX type attribute (`t`), date styles still take precedence. Otherwise the value is read as a number, falling back to a string. In particular, `0` and `1` are integers. Cells marked `t="b"` remain booleans.
+
 Writes accept `none`, strings, booleans, integers, floats, and `DateTime`. Arrays, objects, binary values, functions, and host values are rejected rather than serialized implicitly.
 
 Formula cells return the cached/displayed value available in the file. The module does not implement an Excel calculation engine, so formulas created or changed by other tools may need to be recalculated by Excel-compatible software before cached values are current.

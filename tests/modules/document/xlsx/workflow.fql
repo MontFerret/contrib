@@ -1,14 +1,14 @@
 let workbook = document::xlsx::create()
 let sheet = document::xlsx::sheet(workbook, "Sheet1")
 
-document::xlsx::write_range(sheet, "A1:C4", [
-  ["Name", "Active", "Score"],
-  ["Alice", true, 92],
-  ["Bob", false, 81],
-  [none, none, none]
+document::xlsx::write_range(sheet, "A1:D4", [
+  ["Name", "Active", "Score", "Stock"],
+  ["Alice", true, 92, 1],
+  ["Bob", false, 81, 0],
+  [none, none, none, none]
 ])
 
-let rows = query "A1:C4" in sheet with {
+let rows = query "A1:D4" in sheet with {
   headers: true,
   trimEmptyRows: true
 }
@@ -20,6 +20,12 @@ let exists = query exists "A2:C3" in sheet
 t::eq(rows[0].Name, "Alice")
 t::eq(rows[0].Active, true)
 t::eq(rows[0].Score, 92)
+t::int(rows[0].Stock)
+t::int(rows[1].Stock)
+t::eq(rows[0].Stock, 1)
+t::eq(rows[1].Stock, 0)
+t::eq(document::xlsx::get(sheet, "D3"), 0)
+t::eq(document::xlsx::range(sheet, "D2:D3"), [[1], [0]])
 t::eq(shortcut[1][0], "Bob")
 t::eq(first[0], "Alice")
 t::eq(count, 2)

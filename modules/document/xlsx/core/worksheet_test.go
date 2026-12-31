@@ -70,6 +70,34 @@ func TestWorksheetCellsRangesAndScalarConversion(t *testing.T) {
 	}
 }
 
+func BenchmarkWorksheetGetNumber(b *testing.B) {
+	workbook := Create()
+	b.Cleanup(func() {
+		if err := workbook.Close(); err != nil {
+			b.Fatal(err)
+		}
+	})
+
+	sheet, err := workbook.Sheet("Sheet1")
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	for _, number := range []runtime.Int{0, 1, 42} {
+		b.Run(number.String(), func(b *testing.B) {
+			if err := sheet.Set("A1", number); err != nil {
+				b.Fatal(err)
+			}
+
+			for b.Loop() {
+				if _, err := sheet.Get("A1"); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func TestWorksheetWriteRangeValidationAndAppend(t *testing.T) {
 	t.Parallel()
 
