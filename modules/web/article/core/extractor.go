@@ -44,6 +44,7 @@ func NewExtractor() *Extractor {
 }
 
 // Extract returns the best-effort normalized article extracted from raw HTML.
+// Text separates blocks with spaces. Markdown retains the converter's line breaks.
 func (e *Extractor) Extract(input string) types.Article {
 	return e.ExtractSource(Source{HTML: input})
 }
@@ -133,7 +134,7 @@ func (e *Extractor) renderMarkdown(fragment string, baseURL *url.URL) *string {
 		return nil
 	}
 
-	return stringPtr(markdown)
+	return &markdown
 }
 
 func (e *Extractor) markdownConverterOrNew() *converter.Converter {

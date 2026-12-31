@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 func BenchmarkExtractLargeCandidatePage(b *testing.B) {
@@ -84,5 +87,25 @@ func BenchmarkExtractCleanupScaling(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func BenchmarkCleanCandidate(b *testing.B) {
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(buildLargeCandidateFixture(180)))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	extractor := NewExtractor()
+	candidate := doc.Find("article")
+	title := "Deep Feature"
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		body := extractor.cleanCandidate(candidate, &title, nil)
+		if body.Text == nil || body.HTML == nil {
+			b.Fatal("expected cleaned article text and HTML")
+		}
 	}
 }

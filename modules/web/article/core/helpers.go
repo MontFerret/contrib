@@ -266,6 +266,32 @@ func truncateText(input string, limit int) string {
 	return strings.TrimSpace(input[:cut]) + "..."
 }
 
+// Separate both sides of blocks before whitespace normalization. Inline
+// elements can split a single word, so their text must stay adjacent.
+func writeBodyText(text *strings.Builder, node *xhtml.Node) {
+	if node.Type == xhtml.TextNode {
+		text.WriteString(node.Data)
+
+		return
+	}
+
+	if node.Type != xhtml.ElementNode {
+		return
+	}
+
+	switch node.Data {
+	case "address", "article", "blockquote", "br", "caption", "dd", "details", "div", "dl", "dt",
+		"figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li",
+		"main", "ol", "p", "pre", "section", "summary", "table", "td", "th", "tr", "ul":
+		text.WriteByte(' ')
+		defer text.WriteByte(' ')
+	}
+
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		writeBodyText(text, child)
+	}
+}
+
 func innerHTML(sel *goquery.Selection) string {
 	if sel == nil || len(sel.Nodes) == 0 {
 		return ""

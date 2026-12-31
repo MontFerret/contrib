@@ -100,8 +100,11 @@ func (e *Extractor) cleanCandidate(sel *goquery.Selection, title *string, baseUR
 	rewriteBodyURLs(root, baseURL)
 	pruneEmptyContainers(root)
 
-	textValue := normalizeWhitespace(root.Text())
-	if textValue == "" {
+	var text strings.Builder
+	writeBodyText(&text, root.Nodes[0])
+
+	textValue := stringPtr(text.String())
+	if textValue == nil {
 		return extractedBody{}
 	}
 
@@ -111,7 +114,7 @@ func (e *Extractor) cleanCandidate(sel *goquery.Selection, title *string, baseUR
 	}
 
 	return extractedBody{
-		Text:      stringPtr(textValue),
+		Text:      textValue,
 		HTML:      htmlValue,
 		Excerpt:   firstParagraphExcerpt(root),
 		LeadImage: firstImageURL(root, baseURL),
