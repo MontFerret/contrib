@@ -78,11 +78,23 @@ func TestWorkbookSaveAsOpenAndSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected sheet error: %v", err)
 	}
-	if err := sheet.Set("A1", runtime.NewString("Name")); err != nil {
-		t.Fatalf("unexpected set A1 error: %v", err)
+
+	values := map[string]runtime.Value{
+		"A1": runtime.NewString("Name"),
+		"B1": runtime.NewInt(42),
+		"C1": runtime.NewInt(0),
+		"D1": runtime.NewInt(1),
+		"E1": runtime.False,
+		"F1": runtime.True,
+		"G1": runtime.NewString("0"),
+		"H1": runtime.NewString("1"),
+		"I1": runtime.None,
 	}
-	if err := sheet.Set("B1", runtime.NewInt(42)); err != nil {
-		t.Fatalf("unexpected set B1 error: %v", err)
+
+	for cell, value := range values {
+		if err := sheet.Set(cell, value); err != nil {
+			t.Fatalf("set %s: %v", cell, err)
+		}
 	}
 
 	if err := workbook.Save(ctx); err == nil || !strings.Contains(err.Error(), "document::xlsx save failed") || !strings.Contains(err.Error(), "use document::xlsx::save_as") {
@@ -118,17 +130,16 @@ func TestWorkbookSaveAsOpenAndSave(t *testing.T) {
 		t.Fatalf("unexpected reopened sheet error: %v", err)
 	}
 
-	value, err := reopenedSheet.Get("A1")
-	if err != nil {
-		t.Fatalf("unexpected get A1 error: %v", err)
-	}
-	assertValue(t, value, runtime.NewString("Name"))
+	for cell, want := range values {
+		got, err := reopenedSheet.Get(cell)
+		if err != nil {
+			t.Fatalf("get %s: %v", cell, err)
+		}
 
-	value, err = reopenedSheet.Get("B1")
-	if err != nil {
-		t.Fatalf("unexpected get B1 error: %v", err)
+		if got != want {
+			t.Errorf("%s: expected %T(%v), got %T(%v)", cell, want, want, got, got)
+		}
 	}
-	assertValue(t, value, runtime.NewInt(42))
 }
 
 func TestOpenMissingWorkbook(t *testing.T) {
